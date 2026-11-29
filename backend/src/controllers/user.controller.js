@@ -1,6 +1,5 @@
 const UserService = require('../services/user.service');
 const RoleModel = require('../models/role.model');
-const bcrypt = require('bcryptjs');
 const { success, error } = require('../utils/response');
 
 // GET /api/users/roles - Get all roles
@@ -69,13 +68,10 @@ const create = async (req, res) => {
       return error(res, 'Name, email, password, and role are required', 400);
     }
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
-
     const userData = {
       name,
       email,
-      password: hashedPassword,
+      password, // Pass raw password, service will hash it
       role_id,
       store_id: store_id || null,
       is_active: is_active !== undefined ? is_active : 1
