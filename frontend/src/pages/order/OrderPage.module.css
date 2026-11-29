@@ -267,7 +267,7 @@
 /* Category */
 .category {
   margin-bottom: 12px;
-  scroll-margin-top: 100px;
+  scroll-margin-top: 56px;
 }
 
 .categoryTitle {
@@ -277,7 +277,7 @@
   margin: 0 0 6px 0;
   padding-bottom: 0;
   border-bottom: none;
-  scroll-margin-top: 100px;
+  scroll-margin-top: 56px;
 }
 
 /* Product Grid */
