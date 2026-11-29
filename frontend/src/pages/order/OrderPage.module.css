@@ -4,6 +4,7 @@
   padding-bottom: 100px;
   margin: 0;
   padding-top: 0;
+  scroll-behavior: smooth;
 }
 
 /* Welcome Screen */
@@ -266,6 +267,7 @@
 /* Category */
 .category {
   margin-bottom: 12px;
+  scroll-margin-top: 100px;
 }
 
 .categoryTitle {
@@ -275,6 +277,7 @@
   margin: 0 0 6px 0;
   padding-bottom: 0;
   border-bottom: none;
+  scroll-margin-top: 100px;
 }
 
 /* Product Grid */
