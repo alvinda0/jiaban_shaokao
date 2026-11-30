@@ -3,7 +3,12 @@ const crypto = require('crypto');
 
 const findByStore = async (store_id) => {
   const result = await pool.query(
-    `SELECT * FROM tables WHERE store_id = $1 ORDER BY type, number`,
+    `SELECT * FROM tables 
+     WHERE store_id = $1 
+     ORDER BY type ASC,
+              substring(number from '^[A-Za-z]+') ASC,
+              (substring(number from '[0-9]+$'))::INTEGER ASC,
+              number ASC`,
     [store_id]
   );
   return result.rows;
