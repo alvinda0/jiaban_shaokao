@@ -33,6 +33,40 @@ const migrations = [
       -- Step 7: Add index on type column for better query performance
       CREATE INDEX IF NOT EXISTS idx_tables_type ON tables(type);
     `
+  },
+  {
+    id: '071_create_audit_logs',
+    name: 'Create audit_logs table for tracking all data changes',
+    sql: `
+      -- Create audit_logs table
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id BIGSERIAL PRIMARY KEY,
+        user_id BIGINT,
+        username VARCHAR(255),
+        user_role VARCHAR(50),
+        action VARCHAR(10),
+        resource_type VARCHAR(100),
+        resource_id BIGINT,
+        endpoint VARCHAR(500),
+        ip_address VARCHAR(45),
+        user_agent TEXT,
+        device_type VARCHAR(50),
+        old_data JSONB,
+        new_data JSONB,
+        changes JSONB,
+        status_code INTEGER,
+        error_message TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      -- Create indexes
+      CREATE INDEX IF NOT EXISTS idx_audit_logs_user_id ON audit_logs(user_id);
+      CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_audit_logs_resource ON audit_logs(resource_type, resource_id);
+      CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action);
+      CREATE INDEX IF NOT EXISTS idx_audit_logs_ip_address ON audit_logs(ip_address);
+      CREATE INDEX IF NOT EXISTS idx_audit_logs_username ON audit_logs(username);
+    `
   }
 ];
 

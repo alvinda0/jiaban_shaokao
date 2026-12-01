@@ -1,4 +1,4 @@
-import { apiClient } from '@/config/api'
+import api from '@/utils/axios'
 
 export interface AuditLog {
   id: number
@@ -67,7 +67,6 @@ export interface PaginatedResponse<T> {
   }
 }
 
-// Get all audit logs
 export const getAuditLogs = async (
   filters?: AuditFilters
 ): Promise<PaginatedResponse<AuditLog>> => {
@@ -83,7 +82,7 @@ export const getAuditLogs = async (
   if (filters?.sort) params.append('sort', filters.sort)
   if (filters?.order) params.append('order', filters.order)
 
-  const response = await apiClient.get<PaginatedResponse<AuditLog>>(
+  const response = await api.get<PaginatedResponse<AuditLog>>(
     `/audit-logs?${params.toString()}`
   )
   return response.data
@@ -95,7 +94,7 @@ export const getAuditLogsByUser = async (
   limit = 50,
   offset = 0
 ): Promise<PaginatedResponse<AuditLog>> => {
-  const response = await apiClient.get<PaginatedResponse<AuditLog>>(
+  const response = await api.get<PaginatedResponse<AuditLog>>(
     `/audit-logs/user/${userId}?limit=${limit}&offset=${offset}`
   )
   return response.data
@@ -108,7 +107,7 @@ export const getAuditLogsByResource = async (
   limit = 50,
   offset = 0
 ): Promise<PaginatedResponse<AuditLog>> => {
-  const response = await apiClient.get<PaginatedResponse<AuditLog>>(
+  const response = await api.get<PaginatedResponse<AuditLog>>(
     `/audit-logs/resource/${resourceType}/${resourceId}?limit=${limit}&offset=${offset}`
   )
   return response.data
@@ -120,7 +119,7 @@ export const getAuditLogsByIp = async (
   limit = 50,
   offset = 0
 ): Promise<PaginatedResponse<AuditLog>> => {
-  const response = await apiClient.get<PaginatedResponse<AuditLog>>(
+  const response = await api.get<PaginatedResponse<AuditLog>>(
     `/audit-logs/ip/${ipAddress}?limit=${limit}&offset=${offset}`
   )
   return response.data
@@ -128,11 +127,11 @@ export const getAuditLogsByIp = async (
 
 // Get audit statistics
 export const getAuditStats = async (): Promise<AuditStats> => {
-  const response = await apiClient.get<AuditStats>('/audit-logs/stats')
+  const response = await api.get<AuditStats>('/audit-logs/stats')
   return response.data
 }
 
 // Delete audit log
 export const deleteAuditLog = async (id: number): Promise<void> => {
-  await apiClient.delete(`/audit-logs/${id}`)
+  await api.delete(`/audit-logs/${id}`)
 }

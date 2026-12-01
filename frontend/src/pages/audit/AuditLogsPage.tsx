@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useAuth } from '@/hooks/useAuth'
+import { useAuthStore } from '@/store/authStore'
 import {
   getAuditLogs,
   getAuditStats,
@@ -12,7 +12,7 @@ import AuditStatsCard from '@/components/audit/AuditStatsCard'
 import AuditFiltersForm from '@/components/audit/AuditFiltersForm'
 
 export default function AuditLogsPage() {
-  const { user } = useAuth()
+  const { user } = useAuthStore()
   const [logs, setLogs] = useState<AuditLog[]>([])
   const [stats, setStats] = useState<AuditStats | null>(null)
   const [loading, setLoading] = useState(false)
@@ -31,7 +31,7 @@ export default function AuditLogsPage() {
   })
 
   // Check if user is superuser
-  if (user?.role !== 'superuser') {
+  if ((user?.role || user?.role_name) !== 'superuser') {
     return (
       <div className="flex flex-col items-center justify-center h-screen bg-red-50">
         <div className="text-center">
@@ -39,7 +39,7 @@ export default function AuditLogsPage() {
           <p className="text-gray-600 mb-4">
             Only superusers can access the audit logs dashboard.
           </p>
-          <p className="text-sm text-gray-500">Your current role: {user?.role}</p>
+          <p className="text-sm text-gray-500">Your current role: {user?.role || user?.role_name}</p>
         </div>
       </div>
     )
