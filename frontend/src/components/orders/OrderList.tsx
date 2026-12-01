@@ -10,6 +10,7 @@ interface OrderListProps {
   onMarkReady?: (orderId: string) => void; // Mark cooking as ready/done
   onAddItems?: (order: Order) => void; // Add items to existing order
   onTransferTable?: (order: Order) => void; // Transfer to another table
+  onTransferItem?: (order: Order) => void; // Transfer item to another order
   onMergeOrder?: (order: Order) => void; // Merge orders
   onPayment?: (orderId: string, data: any) => void;
   onViewSplitBills?: (order: Order) => void;
@@ -39,6 +40,7 @@ export const OrderList = ({
   onMarkReady,
   onAddItems,
   onTransferTable,
+  onTransferItem,
   onMergeOrder,
   onPayment,
   onViewSplitBills,
@@ -394,6 +396,20 @@ export const OrderList = ({
                         title="Tambah pesanan ke order ini"
                       >
                         Item
+                      </button>
+                    )}
+                    
+                    {/* Pindah Item button */}
+                    {((order.status === 'pending' || (order.status === 'processing' && !order.payment_methods)) && onTransferItem) && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTransferItem(order);
+                        }}
+                        className={styles.transferItemBtn}
+                        title="Pindahkan item ke order lain"
+                      >
+                        Pindah Item
                       </button>
                     )}
                     
