@@ -5,6 +5,7 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 
 const routes = require('./routes');
+const { auditLogMiddleware } = require('./services/audit.service');
 
 const app = express();
 
@@ -18,6 +19,9 @@ app.use(cors({
 }));
 app.use(morgan('dev'));
 app.use(express.json());
+
+// Audit log middleware - capture requests
+app.use(auditLogMiddleware());
 
 // Trim whitespace dari semua key dan value di req.body
 app.use((req, res, next) => {

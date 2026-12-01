@@ -13,6 +13,7 @@ import ProductsPage from '@/pages/products/ProductsPage'
 import OrdersPage from '@/pages/Orders'
 import ProfilePage from '@/pages/profile/ProfilePage'
 import ReportsPage from '@/pages/reports/ReportsPage'
+import AuditLogsPage from '@/pages/audit/AuditLogsPage'
 import MainLayout from '@/components/layout/MainLayout'
 import ProtectedRoute from '@/components/layout/ProtectedRoute'
 
@@ -38,6 +39,7 @@ function App() {
           <Route path="/taxes"      element={<TaxesPage />} />
           <Route path="/orders"     element={<OrdersPage />} />
           <Route path="/reports"    element={<ReportsPage />} />
+          <Route path="/audit-logs" element={<AuditLogsPage />} />
           <Route path="/kitchen"    element={<ComingSoon label="Kitchen" />} />
         </Route>
       </Route>

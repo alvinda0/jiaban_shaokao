@@ -19,6 +19,7 @@ const pinRoutes      = require('./pin.routes');
 const salesRoutes    = require('./sales.routes');
 const reportRoutes   = require('./report.routes');
 const dashboardRoutes = require('./dashboard.routes');
+const auditRoutes    = require('./audit.routes');
 
 router.use('/auth',                          authRoutes);
 router.use('/users',                         userRoutes);
@@ -34,6 +35,7 @@ router.use('/stores/:storeId/orders',        orderAdminRoutes);
 router.use('/stores/:storeId/pin',           pinRoutes);
 router.use('/stores/:storeId/sales',         salesRoutes);
 router.use('/stores/:storeId/reports',       reportRoutes);
+router.use('/audit-logs',                    auditRoutes);
 router.use('/',                              dashboardRoutes);
 router.use('/products',                      productRoutes);
 router.use('/orders',                        orderRoutes);

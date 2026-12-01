@@ -23,6 +23,7 @@ const navItems: NavItem[] = [
   { label: 'Kitchen',    path: '/kitchen',   icon: '👨‍🍳', roles: ['kitchen'] },
   { label: 'Voucher',    path: '/vouchers',  icon: '🎟️', roles: ['superuser', 'admin', 'captain'] },
   { label: 'Laporan',    path: '/reports',   icon: '💹', roles: ['superuser', 'admin', 'captain'] },
+  { label: 'Audit Logs', path: '/audit-logs', icon: '🔍', roles: ['superuser'] },
 ]
 
 export default function Sidebar() {
