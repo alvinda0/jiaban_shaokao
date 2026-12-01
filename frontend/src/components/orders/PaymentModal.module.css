@@ -15,7 +15,7 @@
   background: white;
   border-radius: 12px;
   width: 100%;
-  max-width: 600px;
+  max-width: 1200px;
   max-height: 90vh;
   overflow: hidden;
   display: flex;
@@ -60,6 +60,9 @@
   padding: 24px;
   overflow-y: auto;
   flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
 }
 
 .content::-webkit-scrollbar {
@@ -77,6 +80,42 @@
 
 .content::-webkit-scrollbar-thumb:hover {
   background: #9ca3af;
+}
+
+/* Left Column - Items */
+.leftColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+  padding-right: 12px;
+}
+
+.leftColumn::-webkit-scrollbar {
+  width: 6px;
+}
+
+.leftColumn::-webkit-scrollbar-track {
+  background: #f5f5f5;
+}
+
+.leftColumn::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+
+.leftColumn::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+/* Right Column - Payment Form */
+.rightColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+  padding-left: 12px;
+  border-left: 2px solid #e5e5e5;
 }
 
 /* Total Section */
@@ -548,11 +587,42 @@
 }
 
 /* Responsive */
+@media (max-width: 1024px) {
+  .modal {
+    max-width: 95%;
+  }
+
+  .content {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .rightColumn {
+    border-left: none;
+    border-top: 2px solid #e5e5e5;
+    padding-left: 0;
+    padding-top: 16px;
+  }
+}
+
 @media (max-width: 640px) {
   .modal {
     max-width: 100%;
     max-height: 100vh;
     border-radius: 0;
+  }
+
+  .content {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .rightColumn {
+    border-left: none;
+    border-top: 2px solid #e5e5e5;
+    padding-left: 0;
+    padding-top: 16px;
   }
 
   .methodsGrid {

@@ -200,83 +200,89 @@ export const PaymentModal = ({
         </div>
 
         <div className={styles.content}>
-          {/* Order Total - Show always but update based on promo selection */}
-          <div className={styles.totalSection}>
-            <div className={styles.totalLabel}>Rincian Tagihan</div>
-            
-            <div className={styles.breakdown}>
-              {/* Show order items detail */}
-              {orderItems && orderItems.length > 0 && (
-                <div className={styles.itemsDetail}>
-                  <div className={styles.itemsListHeader}>Daftar Item:</div>
-                  {orderItems.map((item, idx) => (
-                    <div key={idx} className={styles.itemRow}>
-                      <div className={styles.itemNameCol}>
-                        <div className={styles.itemName}>{item.product_name || `Item ${idx + 1}`}</div>
-                        <div className={styles.itemCategory}>{item.category_name || '-'}</div>
+          {/* LEFT COLUMN - Items & Summary */}
+          <div className={styles.leftColumn}>
+            {/* Order Total - Show always but update based on promo selection */}
+            <div className={styles.totalSection}>
+              <div className={styles.totalLabel}>Rincian Tagihan</div>
+              
+              <div className={styles.breakdown}>
+                {/* Show order items detail */}
+                {orderItems && orderItems.length > 0 && (
+                  <div className={styles.itemsDetail}>
+                    <div className={styles.itemsListHeader}>Daftar Item:</div>
+                    {orderItems.map((item, idx) => (
+                      <div key={idx} className={styles.itemRow}>
+                        <div className={styles.itemNameCol}>
+                          <div className={styles.itemName}>{item.product_name || `Item ${idx + 1}`}</div>
+                          <div className={styles.itemCategory}>{item.category_name || '-'}</div>
+                        </div>
+                        <span className={styles.itemQtyCol}>
+                          {item.quantity}x
+                        </span>
+                        <span className={styles.itemPriceCol}>
+                          {formatCurrency((item.line_total || (item.price || 0) * item.quantity))}
+                        </span>
                       </div>
-                      <span className={styles.itemQtyCol}>
-                        {item.quantity}x
-                      </span>
-                      <span className={styles.itemPriceCol}>
-                        {formatCurrency((item.line_total || (item.price || 0) * item.quantity))}
-                      </span>
-                    </div>
-                  ))}
-                  <div className={styles.itemsDivider}></div>
-                </div>
-              )}
-              
-              <div className={styles.breakdownRow}>
-                <span className={styles.breakdownLabel}>Subtotal</span>
-                <span className={styles.breakdownValue}>{formatCurrency(orderSubtotal)}</span>
-              </div>
-              
-              {totalDiscount > 0 && (
+                    ))}
+                    <div className={styles.itemsDivider}></div>
+                  </div>
+                )}
+                
                 <div className={styles.breakdownRow}>
-                  <span className={styles.breakdownLabel}>
-                    Diskon
-                    {selectedPromo && voucherValidation && (
-                      <span className={styles.promoTag}> ({selectedPromo})</span>
-                    )}
-                    {orderDiscount > 0 && orderDiscountName && !selectedPromo && (
-                      <span className={styles.promoTag}> ({orderDiscountName})</span>
-                    )}
-                  </span>
-                  <span className={`${styles.breakdownValue} ${styles.breakdownDiscount}`}>
-                    - {formatCurrency(totalDiscount)}
-                  </span>
+                  <span className={styles.breakdownLabel}>Subtotal</span>
+                  <span className={styles.breakdownValue}>{formatCurrency(orderSubtotal)}</span>
                 </div>
-              )}
-              
-              {Number(displayServiceCharge) > 0 && (
+                
+                {totalDiscount > 0 && (
+                  <div className={styles.breakdownRow}>
+                    <span className={styles.breakdownLabel}>
+                      Diskon
+                      {selectedPromo && voucherValidation && (
+                        <span className={styles.promoTag}> ({selectedPromo})</span>
+                      )}
+                      {orderDiscount > 0 && orderDiscountName && !selectedPromo && (
+                        <span className={styles.promoTag}> ({orderDiscountName})</span>
+                      )}
+                    </span>
+                    <span className={`${styles.breakdownValue} ${styles.breakdownDiscount}`}>
+                      - {formatCurrency(totalDiscount)}
+                    </span>
+                  </div>
+                )}
+                
+                {Number(displayServiceCharge) > 0 && (
+                  <div className={styles.breakdownRow}>
+                    <span className={styles.breakdownLabel}>Service Charge</span>
+                    <span className={styles.breakdownValue}>
+                      {formatCurrency(displayServiceCharge)}
+                    </span>
+                  </div>
+                )}
+                
+                {Number(displayTax) > 0 && (
+                  <div className={styles.breakdownRow}>
+                    <span className={styles.breakdownLabel}>Pajak</span>
+                    <span className={styles.breakdownValue}>
+                      {formatCurrency(displayTax)}
+                    </span>
+                  </div>
+                )}
+                
+                <div className={styles.breakdownDivider}></div>
+                
                 <div className={styles.breakdownRow}>
-                  <span className={styles.breakdownLabel}>Service Charge</span>
-                  <span className={styles.breakdownValue}>
-                    {formatCurrency(displayServiceCharge)}
+                  <span className={styles.breakdownTotal}>Total</span>
+                  <span className={styles.breakdownTotalValue}>
+                    {formatCurrency(finalTotal)}
                   </span>
                 </div>
-              )}
-              
-              {Number(displayTax) > 0 && (
-                <div className={styles.breakdownRow}>
-                  <span className={styles.breakdownLabel}>Pajak</span>
-                  <span className={styles.breakdownValue}>
-                    {formatCurrency(displayTax)}
-                  </span>
-                </div>
-              )}
-              
-              <div className={styles.breakdownDivider}></div>
-              
-              <div className={styles.breakdownRow}>
-                <span className={styles.breakdownTotal}>Total</span>
-                <span className={styles.breakdownTotalValue}>
-                  {formatCurrency(finalTotal)}
-                </span>
               </div>
             </div>
           </div>
+
+          {/* RIGHT COLUMN - Payment Methods & Form */}
+          <div className={styles.rightColumn}>
 
           {!showPaymentForm ? (
             <>
@@ -499,6 +505,7 @@ export const PaymentModal = ({
               </div>
             </>
           )}
+          </div>
         </div>
       </div>
     </div>
