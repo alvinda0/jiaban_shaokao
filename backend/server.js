@@ -3,11 +3,20 @@ const http = require('http');
 const app = require('./src/app');
 const { connectDB } = require('./src/config/db');
 const websocketServer = require('./src/config/websocket');
+const { runAutoMigrations } = require('./src/migrations/auto-migrate');
 
 const port = process.env.PORT || 3000;
 
 const start = async () => {
   await connectDB();
+  
+  // Run auto-migrations before starting server
+  try {
+    await runAutoMigrations();
+  } catch (err) {
+    console.error('⚠️  Auto-migration warning (not critical):', err.message);
+    // Don't exit - server can still run even if migration has issues
+  }
   
   // Create HTTP server
   const server = http.createServer(app);
