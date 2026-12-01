@@ -30,14 +30,14 @@ export default function AuditLogsPage() {
     pages: 0,
   })
 
-  // Check if user is superuser
-  if ((user?.role || user?.role_name) !== 'superuser') {
+  // Check if user is owner or superuser
+  if (!['owner', 'superuser'].includes(user?.role || user?.role_name || '')) {
     return (
       <div className="flex flex-col items-center justify-center h-screen bg-red-50">
         <div className="text-center">
           <h1 className="text-4xl font-bold text-red-600 mb-4">🔒 Access Denied</h1>
           <p className="text-gray-600 mb-4">
-            Only superusers can access the audit logs dashboard.
+            Only owner or superuser can access the audit logs dashboard.
           </p>
           <p className="text-sm text-gray-500">Your current role: {user?.role || user?.role_name}</p>
         </div>

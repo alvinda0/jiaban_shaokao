@@ -5,10 +5,11 @@ const AuditLog = require('../models/audit.model');
  */
 exports.getAllAuditLogs = async (req, res) => {
   try {
-    // Check permission - hanya admin yang bisa lihat semua audit logs
-    if (req.user?.role !== 'admin' && req.user?.role !== 'owner') {
+    // Check permission - hanya owner atau superuser yang bisa lihat semua audit logs
+    const userRole = req.user?.role || req.user?.role_name
+    if (!['owner', 'superuser'].includes(userRole)) {
       return res.status(403).json({
-        message: 'Unauthorized: Only admin or owner can view audit logs',
+        message: 'Unauthorized: Only owner or superuser can view audit logs',
       });
     }
 
@@ -50,11 +51,13 @@ exports.getAllAuditLogs = async (req, res) => {
 exports.getAuditLogsByUser = async (req, res) => {
   try {
     // Check permission
+    const userRole = req.user?.role || req.user?.role_name
     const { userId } = req.params;
+    
     if (
-      req.user?.role !== 'admin' &&
-      req.user?.role !== 'owner' &&
-      req.user?.id !== parseInt(userId)
+      !['owner', 'superuser'].includes(userRole) &&
+      req.user?.id !== parseInt(userId) &&
+      req.user?.user_id !== parseInt(userId)
     ) {
       return res.status(403).json({
         message: 'Unauthorized',
@@ -84,9 +87,10 @@ exports.getAuditLogsByUser = async (req, res) => {
 exports.getAuditLogsByResource = async (req, res) => {
   try {
     // Check permission
-    if (req.user?.role !== 'admin' && req.user?.role !== 'owner') {
+    const userRole = req.user?.role || req.user?.role_name
+    if (!['owner', 'superuser'].includes(userRole)) {
       return res.status(403).json({
-        message: 'Unauthorized: Only admin or owner can view resource audit logs',
+        message: 'Unauthorized: Only owner or superuser can view resource audit logs',
       });
     }
 
@@ -119,7 +123,8 @@ exports.getAuditLogsByResource = async (req, res) => {
 exports.getAuditLogsByIp = async (req, res) => {
   try {
     // Check permission
-    if (req.user?.role !== 'admin' && req.user?.role !== 'owner') {
+    const userRole = req.user?.role || req.user?.role_name
+    if (!['owner', 'superuser'].includes(userRole)) {
       return res.status(403).json({
         message: 'Unauthorized',
       });
@@ -150,7 +155,8 @@ exports.getAuditLogsByIp = async (req, res) => {
 exports.getAuditStats = async (req, res) => {
   try {
     // Check permission
-    if (req.user?.role !== 'admin' && req.user?.role !== 'owner') {
+    const userRole = req.user?.role || req.user?.role_name
+    if (!['owner', 'superuser'].includes(userRole)) {
       return res.status(403).json({
         message: 'Unauthorized',
       });
@@ -173,7 +179,7 @@ exports.getAuditStats = async (req, res) => {
       WHERE created_at >= NOW() - INTERVAL '30 days'
     `;
 
-    const result = await db.query(statsQuery);
+    const result = await db.pool.query(statsQuery);
     const stats = result.rows[0];
 
     // Top users
@@ -185,7 +191,7 @@ exports.getAuditStats = async (req, res) => {
       ORDER BY action_count DESC
       LIMIT 10
     `;
-    const topUsersResult = await db.query(topUsersQuery);
+    const topUsersResult = await db.pool.query(topUsersQuery);
 
     // Top resources
     const topResourcesQuery = `
@@ -196,7 +202,7 @@ exports.getAuditStats = async (req, res) => {
       ORDER BY change_count DESC
       LIMIT 10
     `;
-    const topResourcesResult = await db.query(topResourcesQuery);
+    const topResourcesResult = await db.pool.query(topResourcesQuery);
 
     res.json({
       stats: {
@@ -226,7 +232,8 @@ exports.getAuditStats = async (req, res) => {
 exports.deleteAuditLog = async (req, res) => {
   try {
     // Check permission
-    if (req.user?.role !== 'admin' && req.user?.role !== 'owner') {
+    const userRole = req.user?.role || req.user?.role_name
+    if (!['owner', 'superuser'].includes(userRole)) {
       return res.status(403).json({
         message: 'Unauthorized',
       });
@@ -235,7 +242,7 @@ exports.deleteAuditLog = async (req, res) => {
     const db = require('../config/db');
     const { id } = req.params;
 
-    await db.query('DELETE FROM audit_logs WHERE id = $1', [id]);
+    await db.pool.query('DELETE FROM audit_logs WHERE id = $1', [id]);
 
     res.json({
       message: 'Audit log deleted successfully',
