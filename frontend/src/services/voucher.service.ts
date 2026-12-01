@@ -24,6 +24,9 @@ export interface Voucher {
   valid_until: string
   is_active: number
   created_at: string
+  scope_type?: 'general' | 'category' | 'item'
+  categories?: Array<{ id: string; name: string }>
+  products?: Array<{ id: string; name: string }>
 }
 
 export interface VoucherPayload {
@@ -44,6 +47,9 @@ export interface VoucherPayload {
   valid_from: string
   valid_until: string
   is_active?: number
+  scope_type?: 'general' | 'category' | 'item'
+  category_ids?: string[]
+  product_ids?: string[]
 }
 
 export interface ValidateVoucherPayload {
@@ -52,7 +58,9 @@ export interface ValidateVoucherPayload {
     subtotal: number
     items: Array<{
       product_id: string
+      category_id?: string
       quantity: number
+      price?: number
     }>
   }
   user_id?: string
@@ -64,8 +72,12 @@ export interface ValidateVoucherResult {
     code: string
     name: string
     type: string
+    scope_type?: 'general' | 'category' | 'item'
+    scope_info?: Array<{ id: string; name: string }>
   }
   discount: number
+  applicable_items_count?: number
+  applicable_subtotal?: number
   bundleApplied: boolean
   bundleItemCount: number
   finalTotal: number

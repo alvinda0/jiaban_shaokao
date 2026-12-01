@@ -352,7 +352,9 @@ export function CreateOrderModal({ isOpen, storeId, onClose, onSubmit }: CreateO
         subtotal: calculateTotal(),
         items: selectedItems.map(item => ({
           product_id: item.product_id,
-          quantity: item.qty
+          category_id: item.product?.category_id || '',
+          quantity: item.qty,
+          price: item.product?.price || 0
         }))
       };
       

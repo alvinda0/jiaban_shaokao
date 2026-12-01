@@ -10,6 +10,7 @@ import {
 } from '@/services/voucher.service'
 import { getStores, type Store } from '@/services/store.service'
 import { getProducts, type Product } from '@/services/product.service'
+import { getParentCategories, type Category } from '@/services/category.service'
 import { useAuthStore } from '@/store/authStore'
 import styles from './VouchersPage.module.css'
 
@@ -31,6 +32,9 @@ interface FormState {
   valid_from: string
   valid_until: string
   is_active: number
+  scope_type: 'general' | 'category' | 'item'
+  category_ids: string[]
+  product_ids: string[]
 }
 
 const defaultForm: FormState = {
@@ -51,6 +55,9 @@ const defaultForm: FormState = {
   valid_from: '',
   valid_until: '',
   is_active: 1,
+  scope_type: 'general',
+  category_ids: [],
+  product_ids: [],
 }
 
 export default function VouchersPage() {
@@ -83,9 +90,19 @@ export default function VouchersPage() {
     enabled: !!currentStoreId,
   })
 
+  const { data: categoriesData } = useQuery({
+    queryKey: ['categories-parent', currentStoreId],
+    queryFn: () => {
+      if (!currentStoreId) return Promise.resolve({ success: false, message: '', data: [] } as any)
+      return getParentCategories(currentStoreId) as Promise<{ success: boolean; message: string; data: Category[] }>
+    },
+    enabled: !!currentStoreId,
+  })
+
   const vouchers: Voucher[] = vouchersData?.data ?? []
   const stores: Store[] = storesData?.data ?? []
   const products: Product[] = productsData?.data ?? []
+  const categories: Category[] = categoriesData?.data ?? []
 
   // Mutations
   const createMutation = useMutation({
@@ -139,6 +156,9 @@ export default function VouchersPage() {
       valid_from: voucher.valid_from.slice(0, 16),
       valid_until: voucher.valid_until.slice(0, 16),
       is_active: voucher.is_active,
+      scope_type: (voucher.scope_type || 'general') as 'general' | 'category' | 'item',
+      category_ids: voucher.categories?.map(c => c.id) || [],
+      product_ids: voucher.products?.map(p => p.id) || [],
     })
     setModal('edit')
   }
@@ -162,6 +182,13 @@ export default function VouchersPage() {
       usage_limit: form.usage_limit ? parseInt(form.usage_limit) : undefined,
       usage_per_user: form.usage_per_user ? parseInt(form.usage_per_user) : undefined,
       is_active: form.is_active,
+      scope_type: form.scope_type,
+    }
+
+    if (form.scope_type === 'category') {
+      payload.category_ids = form.category_ids
+    } else if (form.scope_type === 'item') {
+      payload.product_ids = form.product_ids
     }
 
     if (form.type === 'discount') {
@@ -240,6 +267,28 @@ export default function VouchersPage() {
 
             {v.description && (
               <p className={styles.description}>{v.description}</p>
+            )}
+
+            {/* Scope Info */}
+            {v.scope_type && v.scope_type !== 'general' && (
+              <div className={styles.scopeInfo}>
+                {v.scope_type === 'category' && v.categories && (
+                  <>
+                    <span className={styles.scopeBadge}>📂 Kategori</span>
+                    <span className={styles.scopeList}>
+                      {v.categories.map(c => c.name).join(', ')}
+                    </span>
+                  </>
+                )}
+                {v.scope_type === 'item' && v.products && (
+                  <>
+                    <span className={styles.scopeBadge}>🛍️ Produk</span>
+                    <span className={styles.scopeList}>
+                      {v.products.map(p => p.name).join(', ')}
+                    </span>
+                  </>
+                )}
+              </div>
             )}
 
             <div className={styles.validity}>
@@ -368,6 +417,100 @@ export default function VouchersPage() {
                   <span>🎁 Bundling</span>
                 </label>
               </div>
+
+              <label className={styles.label}>Jangkauan Voucher *</label>
+              <div className={styles.radioGroup}>
+                <label className={styles.radio}>
+                  <input
+                    type="radio"
+                    checked={form.scope_type === 'general'}
+                    onChange={() =>
+                      setForm((f) => ({ ...f, scope_type: 'general', category_ids: [], product_ids: [] }))
+                    }
+                  />
+                  <span>🌐 Semua Produk</span>
+                </label>
+                <label className={styles.radio}>
+                  <input
+                    type="radio"
+                    checked={form.scope_type === 'category'}
+                    onChange={() =>
+                      setForm((f) => ({ ...f, scope_type: 'category', product_ids: [] }))
+                    }
+                  />
+                  <span>📂 Kategori Tertentu</span>
+                </label>
+                <label className={styles.radio}>
+                  <input
+                    type="radio"
+                    checked={form.scope_type === 'item'}
+                    onChange={() =>
+                      setForm((f) => ({ ...f, scope_type: 'item', category_ids: [] }))
+                    }
+                  />
+                  <span>🛍️ Produk Tertentu</span>
+                </label>
+              </div>
+
+              {form.scope_type === 'category' && (
+                <>
+                  <label className={styles.label}>Pilih Kategori *</label>
+                  <div className={styles.checkboxGroup}>
+                    {categories.map((cat) => (
+                      <label key={cat.id} className={styles.checkbox}>
+                        <input
+                          type="checkbox"
+                          checked={form.category_ids.includes(cat.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setForm((f) => ({
+                                ...f,
+                                category_ids: [...f.category_ids, cat.id],
+                              }))
+                            } else {
+                              setForm((f) => ({
+                                ...f,
+                                category_ids: f.category_ids.filter((id) => id !== cat.id),
+                              }))
+                            }
+                          }}
+                        />
+                        <span>{cat.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {form.scope_type === 'item' && (
+                <>
+                  <label className={styles.label}>Pilih Produk *</label>
+                  <div className={styles.checkboxGroup}>
+                    {products.map((prod) => (
+                      <label key={prod.id} className={styles.checkbox}>
+                        <input
+                          type="checkbox"
+                          checked={form.product_ids.includes(prod.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setForm((f) => ({
+                                ...f,
+                                product_ids: [...f.product_ids, prod.id],
+                              }))
+                            } else {
+                              setForm((f) => ({
+                                ...f,
+                                product_ids: f.product_ids.filter((id) => id !== prod.id),
+                              }))
+                            }
+                          }}
+                        />
+                        <span>{prod.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
 
               {form.type === 'discount' && (
                 <>

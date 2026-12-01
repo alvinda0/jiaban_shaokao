@@ -650,8 +650,17 @@ class OrderService {
     
     // Check if voucher exists in notes
     if (order.notes && order.notes.includes('Voucher:') && subtotal > 0) {
+      console.log('🎫🎫🎫 VOUCHER FOUND IN NOTES 🎫🎫🎫');
       const voucherMatch = order.notes.match(/Voucher:\s*([A-Z0-9]+)/i);
       console.log('🔍 Regex match result:', voucherMatch);
+      console.log('🔍 Notes:', order.notes);
+      console.log('🔍 Order items for cart:', JSON.stringify(activeItems.map(i => ({
+        product_id: i.product_id,
+        category_id: i.category_id,
+        qty: i.qty,
+        unit_price: i.unit_price,
+        line_total: i.line_total
+      })), null, 2));
       
       if (voucherMatch) {
         const voucher_code = voucherMatch[1];
@@ -660,15 +669,18 @@ class OrderService {
         // Check if voucher discount already exists
         const existingDiscounts = await OrderModel.getOrderDiscounts(order_id);
         console.log('🔍 All existing discounts:', JSON.stringify(existingDiscounts, null, 2));
+        console.log('🔍 existingDiscounts count:', existingDiscounts.length);
         
         const existingVoucherDiscount = existingDiscounts.find(d => d.name && d.name.toLowerCase().includes('voucher'));
         console.log('🔍 Existing voucher discount:', existingVoucherDiscount ? JSON.stringify(existingVoucherDiscount, null, 2) : 'NONE');
+        console.log('🔍 existingVoucherDiscount is:', existingVoucherDiscount ? 'FOUND' : 'NOT FOUND');
         
         // Prepare cartData for validation (used for both first time and recalculation)
         const cartData = {
           subtotal,
           items: activeItems.map(item => ({
             product_id: item.product_id,
+            category_id: item.category_id,
             quantity: item.qty,
             price: item.unit_price,
             line_total: item.line_total
@@ -1014,6 +1026,7 @@ class OrderService {
             console.log('📦 Bill item:', {
               order_item_id: item.order_item_id,
               product_id: item.product_id,
+              category_id: item.category_id,
               qty: item.qty,
               unit_price: item.unit_price,
               calculated_unit_price: item.calculated_unit_price,
@@ -1023,6 +1036,7 @@ class OrderService {
             
             return {
               product_id: item.product_id,
+              category_id: item.category_id,
               quantity: item.qty,
               price: unitPrice,
               line_total: parseFloat(item.amount || 0)
@@ -2306,6 +2320,386 @@ class OrderService {
     }
   }
 
+  // Transfer multiple order items to another order
+  async transferOrderItems(source_order_id, target_order_id, items, transferred_by) {
+    if (source_order_id === target_order_id) {
+      throw new Error('Cannot transfer items to the same order');
+    }
+
+    const sourceOrder = await OrderModel.findById(source_order_id);
+    const targetOrder = await OrderModel.findById(target_order_id);
+
+    if (!sourceOrder || !targetOrder) {
+      throw new Error('One or both orders not found');
+    }
+
+    if (sourceOrder.store_id !== targetOrder.store_id) {
+      throw new Error('Cannot transfer items between orders from different stores');
+    }
+
+    if (
+      !['pending', 'processing'].includes(sourceOrder.status) ||
+      !['pending', 'processing'].includes(targetOrder.status)
+    ) {
+      throw new Error('Can only transfer items between pending/processing orders');
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new Error('Items array is required and must not be empty');
+    }
+
+    const client = await pool.connect();
+    const transferredItems = [];
+
+    try {
+      await client.query('BEGIN');
+
+      for (const itemSpec of items) {
+        const { item_id, qty } = itemSpec;
+
+        if (!item_id) {
+          throw new Error('Each item must have an item_id');
+        }
+
+        // Lock and fetch item
+        const itemRes = await client.query(
+          'SELECT * FROM order_items WHERE id = $1 AND order_id = $2 FOR UPDATE',
+          [item_id, source_order_id]
+        );
+        const item = itemRes.rows[0];
+
+        if (!item) {
+          throw new Error(`Item ${item_id} not found in source order`);
+        }
+
+        if (item.status === 'void' || item.voided_by) {
+          throw new Error(`Cannot transfer voided item ${item_id}`);
+        }
+
+        const itemQty = parseInt(item.qty, 10);
+        const qtyToTransfer = qty ? parseInt(qty, 10) : itemQty;
+
+        if (!Number.isInteger(qtyToTransfer) || qtyToTransfer < 1 || qtyToTransfer > itemQty) {
+          throw new Error(`Transfer qty for item ${item_id} must be between 1 and ${itemQty}`);
+        }
+
+        const unitPrice = parseFloat(item.unit_price) || 0;
+        const variantTotal = parseFloat(item.variant_total) || 0;
+        const perUnit = unitPrice + variantTotal;
+
+        let transferredItemId = item_id;
+
+        if (qtyToTransfer < itemQty) {
+          // ---------- PARTIAL TRANSFER ----------
+          // 1) Create new item in target order
+          const newItemRes = await client.query(
+            `INSERT INTO order_items
+               (order_id, original_order_id, product_id, product_name, qty, unit_price,
+                variant_total, discount_amount, line_total, notes, status,
+                is_complimentary, complimentary_reason, complimentary_by,
+                sent_to_kitchen_at, created_by, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW())
+             RETURNING id`,
+            [
+              target_order_id,
+              item.original_order_id || source_order_id,
+              item.product_id,
+              item.product_name,
+              qtyToTransfer,
+              unitPrice,
+              variantTotal,
+              perUnit * qtyToTransfer,
+              item.notes,
+              item.status,
+              item.is_complimentary,
+              item.complimentary_reason,
+              item.complimentary_by,
+              item.sent_to_kitchen_at,
+              item.created_by,
+            ]
+          );
+          transferredItemId = newItemRes.rows[0].id;
+
+          // 2) Copy variants to the new item
+          const variantsRes = await client.query(
+            'SELECT * FROM order_item_variants WHERE order_item_id = $1',
+            [item_id]
+          );
+          for (const v of variantsRes.rows) {
+            await client.query(
+              `INSERT INTO order_item_variants
+                 (order_item_id, variant_option_id, group_name, option_name, price_adjustment, created_at, updated_at)
+               VALUES ($1, $2, $3, $4, $5, NOW(), NOW())`,
+              [transferredItemId, v.variant_option_id, v.group_name, v.option_name, v.price_adjustment]
+            );
+          }
+
+          // 3) Reduce qty on the source item
+          const remainingQty = itemQty - qtyToTransfer;
+          const reduceRes = await client.query(
+            `UPDATE order_items
+                SET qty = $1, line_total = $2, updated_at = NOW()
+              WHERE id = $3 AND order_id = $4`,
+            [remainingQty, perUnit * remainingQty, item_id, source_order_id]
+          );
+          if (reduceRes.rowCount !== 1) {
+            throw new Error('Failed to reduce quantity on source item');
+          }
+        } else {
+          // ---------- FULL TRANSFER ----------
+          const moveRes = await client.query(
+            `UPDATE order_items
+                SET order_id = $1,
+                    original_order_id = COALESCE(original_order_id, $2),
+                    updated_at = NOW()
+              WHERE id = $3 AND order_id = $2
+          RETURNING id`,
+            [target_order_id, source_order_id, item_id]
+          );
+          if (moveRes.rowCount !== 1) {
+            throw new Error('Failed to move item to target order');
+          }
+        }
+
+        transferredItems.push({
+          item_id: transferredItemId,
+          qty: qtyToTransfer,
+          product_name: item.product_name,
+        });
+      }
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      console.error('Transfer items failed:', error);
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    // ---------- AFTER COMMIT ----------
+    // Recalculate both orders once after all transfers are complete
+    await this.recalculateOrderTotals(source_order_id, sourceOrder.order_type);
+    await this.recalculateOrderTotals(target_order_id, targetOrder.order_type);
+
+    // Audit log: outside the transaction
+    try {
+      for (const tItem of transferredItems) {
+        await pool.query(
+          `INSERT INTO audit_logs (store_id, user_id, action, table_name, record_id, changes, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
+          [
+            sourceOrder.store_id,
+            transferred_by,
+            'TRANSFER_ITEM',
+            'order_items',
+            tItem.item_id,
+            JSON.stringify({
+              from_order: source_order_id,
+              to_order: target_order_id,
+              qty: tItem.qty,
+              product_name: tItem.product_name,
+            }),
+          ]
+        );
+      }
+    } catch (auditError) {
+      console.warn('Audit log failed (non-critical):', auditError);
+    }
+
+    return {
+      source_order_id,
+      target_order_id,
+      transferred_items: transferredItems,
+      transferred_by,
+      transferred_at: new Date(),
+    };
+  }
+
+    // Transfer order item to another order
+  async transferOrderItem(source_order_id, item_id, target_order_id, transferred_by, qty_to_transfer = null) {
+    if (source_order_id === target_order_id) {
+      throw new Error('Cannot transfer item to the same order');
+    }
+
+    const sourceOrder = await OrderModel.findById(source_order_id);
+    const targetOrder = await OrderModel.findById(target_order_id);
+
+    if (!sourceOrder || !targetOrder) {
+      throw new Error('One or both orders not found');
+    }
+
+    if (sourceOrder.store_id !== targetOrder.store_id) {
+      throw new Error('Cannot transfer items between orders from different stores');
+    }
+
+    if (
+      !['pending', 'processing'].includes(sourceOrder.status) ||
+      !['pending', 'processing'].includes(targetOrder.status)
+    ) {
+      throw new Error('Can only transfer items between pending/processing orders');
+    }
+
+    const client = await pool.connect();
+    let transferred_item_id = item_id;
+    let transferQty;
+    let item;
+
+    try {
+      await client.query('BEGIN');
+
+      // Lock item row & read it inside the transaction
+      const itemRes = await client.query(
+        'SELECT * FROM order_items WHERE id = $1 AND order_id = $2 FOR UPDATE',
+        [item_id, source_order_id]
+      );
+      item = itemRes.rows[0];
+
+      if (!item) {
+        throw new Error('Item not found in source order');
+      }
+
+      if (item.status === 'void' || item.voided_by) {
+        throw new Error('Cannot transfer voided items');
+      }
+
+      const itemQty = parseInt(item.qty, 10);
+      transferQty = qty_to_transfer ? parseInt(qty_to_transfer, 10) : itemQty;
+
+      if (!Number.isInteger(transferQty) || transferQty < 1 || transferQty > itemQty) {
+        throw new Error(`Transfer qty must be between 1 and ${itemQty}`);
+      }
+
+      const unitPrice = parseFloat(item.unit_price) || 0;
+      const variantTotal = parseFloat(item.variant_total) || 0;
+      const perUnit = unitPrice + variantTotal;
+
+      if (transferQty < itemQty) {
+        // ---------- PARTIAL TRANSFER ----------
+        // 1) Create new item in target order
+        const newItemRes = await client.query(
+          `INSERT INTO order_items
+             (order_id, original_order_id, product_id, product_name, qty, unit_price,
+              variant_total, discount_amount, line_total, notes, status,
+              is_complimentary, complimentary_reason, complimentary_by,
+              sent_to_kitchen_at, created_by, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW())
+           RETURNING id`,
+          [
+            target_order_id,
+            item.original_order_id || source_order_id,
+            item.product_id,
+            item.product_name,
+            transferQty,
+            unitPrice,
+            variantTotal,
+            perUnit * transferQty,
+            item.notes,
+            item.status,
+            item.is_complimentary,
+            item.complimentary_reason,
+            item.complimentary_by,
+            item.sent_to_kitchen_at,
+            item.created_by,
+          ]
+        );
+        transferred_item_id = newItemRes.rows[0].id;
+
+        // 2) Copy variants to the new item
+        const variantsRes = await client.query(
+          'SELECT * FROM order_item_variants WHERE order_item_id = $1',
+          [item_id]
+        );
+        for (const v of variantsRes.rows) {
+          await client.query(
+            `INSERT INTO order_item_variants
+               (order_item_id, variant_option_id, group_name, option_name, price_adjustment, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, NOW(), NOW())`,
+            [transferred_item_id, v.variant_option_id, v.group_name, v.option_name, v.price_adjustment]
+          );
+        }
+
+        // 3) Reduce qty on the source item
+        const remainingQty = itemQty - transferQty;
+        const reduceRes = await client.query(
+          `UPDATE order_items
+              SET qty = $1, line_total = $2, updated_at = NOW()
+            WHERE id = $3 AND order_id = $4`,
+          [remainingQty, perUnit * remainingQty, item_id, source_order_id]
+        );
+        if (reduceRes.rowCount !== 1) {
+          throw new Error('Failed to reduce quantity on source item');
+        }
+      } else {
+        // ---------- FULL TRANSFER ----------
+        const moveRes = await client.query(
+          `UPDATE order_items
+              SET order_id = $1,
+                  original_order_id = COALESCE(original_order_id, $2),
+                  updated_at = NOW()
+            WHERE id = $3 AND order_id = $2
+        RETURNING id`,
+          [target_order_id, source_order_id, item_id]
+        );
+        if (moveRes.rowCount !== 1) {
+          throw new Error('Failed to move item to target order');
+        }
+      }
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      console.error('Transfer item failed:', error);
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    // ---------- AFTER COMMIT ----------
+    // Verify (sanity check)
+    const verify = await pool.query('SELECT order_id, qty FROM order_items WHERE id = $1', [transferred_item_id]);
+    console.log('Transfer verify -> item', transferred_item_id, 'now in order', verify.rows[0]?.order_id);
+
+    // Recalculate once, after data is committed
+    await this.recalculateOrderTotals(source_order_id, sourceOrder.order_type);
+    await this.recalculateOrderTotals(target_order_id, targetOrder.order_type);
+
+    // Audit log: outside the transaction so a failure can never roll back the transfer
+    try {
+      await pool.query(
+        `INSERT INTO audit_logs (store_id, user_id, action, table_name, record_id, changes, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
+        [
+          sourceOrder.store_id,
+          transferred_by,
+          'TRANSFER_ITEM',
+          'orders',
+          source_order_id,
+          JSON.stringify({
+            item_id,
+            product_name: item.product_name,
+            qty_transferred: transferQty,
+            original_qty: item.qty,
+            from_order: sourceOrder.order_number,
+            to_order: targetOrder.order_number,
+          }),
+        ]
+      );
+    } catch (err) {
+      console.warn('Could not create audit log:', err.message);
+    }
+
+    return {
+      source_order: await this.getFullOrderDetails(source_order_id),
+      target_order: await this.getFullOrderDetails(target_order_id),
+      transferred_item: {
+        id: transferred_item_id,
+        product_name: item.product_name,
+        qty: transferQty,
+        original_qty: parseInt(item.qty, 10),
+      },
+    };
+  }
   // ==================== STATISTICS ====================
 
   // Get today's order statistics
@@ -2315,3 +2709,7 @@ class OrderService {
 }
 
 module.exports = new OrderService();
+
+
+
+

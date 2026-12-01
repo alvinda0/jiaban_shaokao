@@ -10,6 +10,7 @@ interface OrderListProps {
   onMarkReady?: (orderId: string) => void; // Mark cooking as ready/done
   onAddItems?: (order: Order) => void; // Add items to existing order
   onTransferTable?: (order: Order) => void; // Transfer to another table
+  onTransferItem?: (order: Order) => void; // Transfer item to another order
   onMergeOrder?: (order: Order) => void; // Merge orders
   onPayment?: (orderId: string, data: any) => void;
   onViewSplitBills?: (order: Order) => void;
@@ -39,9 +40,11 @@ export const OrderList = ({
   onMarkReady,
   onAddItems,
   onTransferTable,
+  onTransferItem,
   onMergeOrder,
   onPayment,
   onViewSplitBills,
+  onGetOrderDetails,
   selectedOrderId,
   availablePromos = [],
   currentPage = 1,
@@ -62,6 +65,7 @@ export const OrderList = ({
     tax: number;
     serviceCharge: number;
     orderType: 'dine_in' | 'take_away' | 'takeaway' | 'delivery';
+    items: Array<{ product_id: string; product_name?: string; category_id?: string; category_name?: string; quantity: number; price?: number; line_total?: number }>;
   }>({
     total: 0,
     subtotal: 0,
@@ -71,9 +75,13 @@ export const OrderList = ({
     tax: 0,
     serviceCharge: 0,
     orderType: 'dine_in',
+    items: [],
   });
 
   const handlePaymentClick = (order: Order) => {
+    console.log('💳 handlePaymentClick called for order:', order.id);
+    console.log('📌 onGetOrderDetails is:', typeof onGetOrderDetails, onGetOrderDetails ? 'defined' : 'undefined');
+    
     setPaymentOrderId(order.id);
     
     // Extract discount name and voucher code from order notes
@@ -89,17 +97,52 @@ export const OrderList = ({
       }
     }
     
-    setPaymentOrderData({
+    // Show modal immediately (without items for now)
+    const paymentData = {
       total: order.grand_total,
       subtotal: order.subtotal,
       discount: order.discount_total,
       discountName: discountName,
-      voucherCode: voucherCode, // Add voucher code
+      voucherCode: voucherCode,
       tax: order.tax_total,
       serviceCharge: order.service_charge_total,
       orderType: order.order_type,
-    });
+      items: [] as Array<{ product_id: string; product_name?: string; category_id?: string; category_name?: string; quantity: number; price?: number; line_total?: number }>,
+    };
+    
+    console.log('📊 Setting payment data:', paymentData);
+    setPaymentOrderData(paymentData);
     setShowPaymentModal(true);
+    console.log('✅ Payment modal state set');
+    
+    // Fetch items in background
+    if (onGetOrderDetails) {
+      console.log('🔄 Fetching order details...');
+      onGetOrderDetails(order.id)
+        .then((fullOrder) => {
+          console.log('✅ Order details:', fullOrder);
+          if (fullOrder?.items && fullOrder.items.length > 0) {
+            const orderItems = fullOrder.items.map((item: any) => ({
+              product_id: item.product_id,
+              product_name: item.product_name,
+              category_id: item.category_id,
+              category_name: item.category_name,
+              quantity: item.qty,
+              price: item.unit_price,
+              line_total: item.line_total,
+            }));
+            
+            console.log('📝 Updating items:', orderItems);
+            setPaymentOrderData((prev) => ({
+              ...prev,
+              items: orderItems,
+            }));
+          }
+        })
+        .catch((err) => {
+          console.error('❌ Failed to fetch details:', err);
+        });
+    }
   };
 
   const handlePaymentSubmit = (data: any) => {
@@ -356,6 +399,20 @@ export const OrderList = ({
                       </button>
                     )}
                     
+                    {/* Pindah Item button */}
+                    {((order.status === 'pending' || (order.status === 'processing' && !order.payment_methods)) && onTransferItem) && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTransferItem(order);
+                        }}
+                        className={styles.transferItemBtn}
+                        title="Pindahkan item ke order lain"
+                      >
+                        Pindah Item
+                      </button>
+                    )}
+                    
                     {/* Meja button */}
                     {((order.status === 'pending' || (order.status === 'processing' && !order.payment_methods)) && order.order_type === 'dine_in' && onTransferTable) && (
                       <button
@@ -482,6 +539,7 @@ export const OrderList = ({
         orderServiceCharge={paymentOrderData.serviceCharge}
         orderType={paymentOrderData.orderType}
         availablePromos={availablePromos}
+        orderItems={paymentOrderData.items}
         onPayment={handlePaymentSubmit}
       />
     </div>

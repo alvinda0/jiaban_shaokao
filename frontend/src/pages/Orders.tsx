@@ -11,6 +11,7 @@ import { CreateOrderModal } from '@/components/orders/CreateOrderModal';
 import { OrderDetailModal } from '@/components/orders/OrderDetailModal';
 import { AddItemsModal } from '@/components/orders/AddItemsModal';
 import { TransferTableModal } from '@/components/orders/TransferTableModal';
+import { TransferItemModal } from '@/components/orders/TransferItemModal';
 import { MergeOrderModal } from '@/components/orders/MergeOrderModal';
 import { SplitBillModal } from '@/components/orders/SplitBillModal';
 import { ViewSplitBillsModal } from '@/components/orders/ViewSplitBillsModal';
@@ -39,8 +40,10 @@ export default function Orders() {
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showAddItemsModal, setShowAddItemsModal] = useState(false);
   const [showTransferTableModal, setShowTransferTableModal] = useState(false);
+  const [showTransferItemModal, setShowTransferItemModal] = useState(false);
   const [showMergeOrderModal, setShowMergeOrderModal] = useState(false);
   const [transferOrder, setTransferOrder] = useState<OrderDetails | null>(null);
+  const [transferItemOrder, setTransferItemOrder] = useState<Order | null>(null);
   const [mergeSourceOrder, setMergeSourceOrder] = useState<Order | null>(null);
   const [detailOrder, setDetailOrder] = useState<OrderDetails | null>(null);
   const [showSplitBillModal, setShowSplitBillModal] = useState(false);
@@ -59,6 +62,7 @@ export default function Orders() {
     tax: number;
     serviceCharge: number;
     orderType: 'dine_in' | 'take_away' | 'takeaway' | 'delivery';
+    items: Array<{ product_id: string; product_name?: string; category_id?: string; category_name?: string; quantity: number; price?: number; line_total?: number }>;
   } | null>(null);
   
   // Sales report modal
@@ -307,6 +311,19 @@ export default function Orders() {
     setShowMergeOrderModal(true);
   };
 
+  const handleTransferItemFromList = (order: Order) => {
+    // Load full order details first
+    if (!currentStoreId) return;
+    
+    orderService.getOrderDetailsAdmin(currentStoreId, order.id).then((response) => {
+      setTransferItemOrder(order);
+      setSelectedOrder(response.data); // Set selectedOrder so modal can access it
+      setShowTransferItemModal(true);
+    }).catch((error: any) => {
+      toast.error(error.response?.data?.message || 'Gagal memuat detail order');
+    });
+  };
+
   const handleAddItemsSuccess = async () => {
     // Reload orders and order detail after adding items
     console.log('📢 handleAddItemsSuccess called');
@@ -470,6 +487,24 @@ export default function Orders() {
     const bill = viewSplitBillsOrder.bills?.find(b => b.id === billId);
     if (!bill) return;
     
+    // Map bill items to format needed by PaymentModal
+    let billItems: Array<{ product_id: string; product_name?: string; category_id?: string; category_name?: string; quantity: number; price?: number; line_total?: number }> = [];
+    if (bill.items) {
+      billItems = bill.items.map((billItem: any) => {
+        // Find the original order item to get product info
+        const orderItem = viewSplitBillsOrder.items?.find((oi: any) => oi.id === billItem.order_item_id);
+        return {
+          product_id: orderItem?.product_id || '',
+          product_name: orderItem?.product_name || '',
+          category_id: orderItem?.category_name ? '' : '',
+          category_name: orderItem?.category_name,
+          quantity: billItem.qty,
+          price: billItem.unit_price,
+          line_total: billItem.line_total,
+        };
+      });
+    }
+    
     // Close view modal and open payment modal for this specific bill
     setShowViewSplitBillsModal(false);
     
@@ -483,6 +518,7 @@ export default function Orders() {
       tax: bill.tax_total,
       serviceCharge: bill.service_charge_total,
       orderType: viewSplitBillsOrder.order_type,
+      items: billItems,
     });
     setShowBillPaymentModal(true);
   };
@@ -742,9 +778,15 @@ export default function Orders() {
                   onMarkReady={handleMarkReady}
                   onAddItems={handleAddItemsFromList}
                   onTransferTable={handleTransferTableFromList}
+                  onTransferItem={handleTransferItemFromList}
                   onMergeOrder={handleMergeOrderFromList}
                   onPayment={handlePayment}
                   onViewSplitBills={handleViewSplitBills}
+                  onGetOrderDetails={async (orderId) => {
+                    if (!currentStoreId) throw new Error('Store ID not found');
+                    const response = await orderService.getOrderDetailsAdmin(currentStoreId, orderId);
+                    return response.data;
+                  }}
                   selectedOrderId={selectedOrderId || undefined}
                   availablePromos={availableVouchers}
                   currentPage={currentPage}
@@ -835,6 +877,19 @@ export default function Orders() {
         />
       )}
 
+      {/* Transfer Item Modal */}
+      {transferItemOrder && currentStoreId && selectedOrder && (
+        <TransferItemModal
+          isOpen={showTransferItemModal}
+          sourceOrder={transferItemOrder}
+          sourceOrderDetails={selectedOrder}
+          availableOrders={orders}
+          storeId={currentStoreId}
+          onClose={() => setShowTransferItemModal(false)}
+          onSuccess={handleAddItemsSuccess}
+        />
+      )}
+
       {/* Split Bill Modal */}
       {splitBillOrder && (
         <SplitBillModal
@@ -877,6 +932,7 @@ export default function Orders() {
           orderTax={billPaymentData.tax}
           orderServiceCharge={billPaymentData.serviceCharge}
           orderType={billPaymentData.orderType}
+          orderItems={billPaymentData.items}
           availablePromos={availableVouchers}
           onPayment={handleBillPaymentSubmit}
         />

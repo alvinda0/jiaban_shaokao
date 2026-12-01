@@ -48,6 +48,11 @@ router.post(
   orderController.transferTable
 );
 router.post(
+  '/:id/transfer-item',
+  authorize(['superuser', 'admin', 'captain', 'cashier']),
+  orderController.transferOrderItem
+);
+router.post(
   '/:id/split-bill',
   authorize(['superuser', 'admin', 'captain', 'cashier']),
   orderController.splitBill

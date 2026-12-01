@@ -159,6 +159,9 @@ const createOrder = async (req, res) => {
           created_by,
         }, store_id);
       }
+      
+      // Recalculate totals after all items added (to apply voucher if present)
+      await OrderService.recalculateOrderTotals(order.id, order_type || 'dine_in');
     }
 
     // Get full order details with items
@@ -1016,6 +1019,40 @@ const splitBill = async (req, res) => {
 // ==================== STATISTICS ====================
 
 // Get today's order statistics
+const transferOrderItem = async (req, res) => {
+  try {
+    const { source_order_id, target_order_id, items } = req.body;
+    const transferred_by = req.user?.id;
+
+    if (!source_order_id || !target_order_id || !items || !Array.isArray(items) || items.length === 0) {
+      return error(res, 'source_order_id, target_order_id, and items array are required', 400);
+    }
+
+    const result = await OrderService.transferOrderItems(source_order_id, target_order_id, items, transferred_by);
+
+    // Broadcast via WebSocket
+    if (global.wss) {
+      global.wss.broadcast({
+        type: 'items_transferred',
+        data: result,
+      });
+    }
+
+    return success(res, result, 'Items transferred successfully');
+  } catch (err) {
+    console.error('Transfer items error:', err);
+
+    if (err.message.includes('not found')) {
+      return error(res, err.message, 404);
+    }
+
+    if (err.message.includes('Cannot') || err.message.includes('Can only') || err.message.includes('Transfer qty')) {
+      return error(res, err.message, 400);
+    }
+
+    return error(res, err.message || 'Failed to transfer items', 500);
+  }
+};
 const getTodayStatistics = async (req, res) => {
   try {
     const store_id = req.params.storeId || req.query.store_id;
@@ -1068,6 +1105,7 @@ module.exports = {
 
   // Merge & Transfer
   transferTable,
+  transferOrderItem,
   mergeOrders,
 
   // Split Payment
@@ -1078,3 +1116,5 @@ module.exports = {
   // Statistics
   getTodayStatistics,
 };
+
+

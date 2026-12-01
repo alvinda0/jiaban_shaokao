@@ -454,6 +454,36 @@ export const splitBill = async (storeId: string, orderId: string, data: {
   return api.post(`/stores/${storeId}/orders/${orderId}/split-bill`, data);
 };
 
+// Transfer multiple order items to another order
+export const transferOrderItem = async (
+  storeId: string,
+  sourceOrderId: string,
+  data: {
+    source_order_id: string;
+    target_order_id: string;
+    items: Array<{
+      item_id: string;
+      qty?: number;
+    }>;
+  }
+): Promise<ApiResponse<{
+  source_order_id: string;
+  target_order_id: string;
+  transferred_items: Array<{
+    item_id: string;
+    qty: number;
+    product_name: string;
+  }>;
+  transferred_by: string;
+  transferred_at: string;
+}>> => {
+  const res = await api.post<ApiResponse<any>>(
+    `/stores/${storeId}/orders/${sourceOrderId}/transfer-item`,
+    data
+  );
+  return res.data;
+};
+
 // Get sales report
 export const getSalesReport = async (
   storeId: string,
