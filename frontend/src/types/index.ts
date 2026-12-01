@@ -42,13 +42,13 @@ export interface StoreUser {
   store_role: string
 }
 
-export type TableType = 'reguler' | 'lantai2' | 'takeaway' | 'vvip'
+export type TableType = 'reguler' | 'lantai2' | 'takeaway' | 'vvip' | string
 
 export interface Table {
   id: string
   store_id: string
   number: string
-  type: TableType
+  type: string // Changed from TableType to support custom types
   qr_token: string
   qr_url: string | null
   is_active: number
@@ -57,10 +57,7 @@ export interface Table {
 }
 
 export interface TablesGrouped {
-  reguler?: Table[]
-  lantai2?: Table[]
-  takeaway?: Table[]
-  vvip?: Table[]
+  [key: string]: Table[] // Allow any string key for dynamic types
 }
 
 export interface TablesResponse {
