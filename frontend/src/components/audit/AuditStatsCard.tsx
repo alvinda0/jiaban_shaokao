@@ -20,10 +20,15 @@ export default function AuditStatsCard({
   color,
 }: AuditStatsCardProps) {
   return (
-    <div className={`${colorClasses[color]} border rounded-lg p-4`}>
-      <div className="text-2xl mb-2">{icon}</div>
-      <p className="text-sm font-medium opacity-75">{title}</p>
-      <p className="text-2xl font-bold">{value.toLocaleString()}</p>
+    <div 
+      className={`${colorClasses[color]} border rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow`}
+      style={{ minHeight: '140px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+    >
+      <div>
+        <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>{icon}</div>
+        <p style={{ fontSize: '0.875rem', fontWeight: '500', marginBottom: '0.5rem', opacity: 0.75 }}>{title}</p>
+      </div>
+      <p style={{ fontSize: '1.875rem', fontWeight: 'bold' }}>{value.toLocaleString()}</p>
     </div>
   )
 }

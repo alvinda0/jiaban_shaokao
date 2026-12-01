@@ -26,7 +26,7 @@ class AuditLog {
     } = data;
 
     try {
-      const result = await db.query(
+      const result = await db.pool.query(
         `INSERT INTO audit_logs (
           user_id, username, user_role, action, resource_type, 
           resource_id, endpoint, ip_address, user_agent, device_type,
@@ -122,7 +122,7 @@ class AuditLog {
     params.push(limit, offset);
 
     try {
-      const result = await db.query(query, params);
+      const result = await db.pool.query(query, params);
       return result.rows;
     } catch (error) {
       console.error('Error getting audit logs:', error);

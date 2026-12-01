@@ -10,6 +10,7 @@ import {
 import AuditLogsTable from '@/components/audit/AuditLogsTable'
 import AuditStatsCard from '@/components/audit/AuditStatsCard'
 import AuditFiltersForm from '@/components/audit/AuditFiltersForm'
+import styles from './AuditLogsPage.module.css'
 
 export default function AuditLogsPage() {
   const { user } = useAuthStore()
@@ -94,16 +95,16 @@ export default function AuditLogsPage() {
   }
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen">
+    <div className={styles.page}>
       {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Audit Logs</h1>
-        <p className="text-gray-600">Track all data changes and activities</p>
+      <div className={styles.header}>
+        <h1 className={styles.headerTitle}>🔍 Audit Logs</h1>
+        <p className={styles.headerSubtitle}>Track all data changes and activities</p>
       </div>
 
       {/* Stats Cards */}
       {stats && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+        <div className={styles.statsGrid}>
           <AuditStatsCard
             title="Total Logs"
             value={stats.stats.total}
@@ -145,7 +146,7 @@ export default function AuditLogsPage() {
 
       {/* Error Message */}
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4">
+        <div className={styles.errorMessage}>
           {error}
         </div>
       )}
@@ -161,59 +162,69 @@ export default function AuditLogsPage() {
 
       {/* Top Users & Resources */}
       {stats && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+        <div className={styles.topSectionsGrid}>
           {/* Top Users */}
-          <div className="bg-white rounded-lg shadow">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h3 className="font-semibold text-gray-900">Top Users (Last 7 days)</h3>
+          <div className={styles.topSection}>
+            <div className={styles.topSectionHeader}>
+              <h3 className={styles.topSectionTitle}>👥 Top Users (Last 7 days)</h3>
             </div>
-            <div className="divide-y">
-              {stats.topUsers.map((user) => (
-                <div
-                  key={user.user_id}
-                  className="px-6 py-3 hover:bg-gray-50 flex justify-between items-center cursor-pointer"
-                  onClick={() =>
-                    handleFilterChange({
-                      userId: user.user_id,
-                      offset: 0,
-                    })
-                  }
-                >
-                  <div>
-                    <p className="font-medium text-gray-900">{user.username}</p>
-                    <p className="text-sm text-gray-600">{user.user_role}</p>
+            <div className={styles.topSectionList}>
+              {stats.topUsers && stats.topUsers.length > 0 ? (
+                stats.topUsers.map((user) => (
+                  <div
+                    key={user.user_id}
+                    className={styles.topSectionItem}
+                    onClick={() =>
+                      handleFilterChange({
+                        userId: user.user_id,
+                        offset: 0,
+                      })
+                    }
+                  >
+                    <div className={styles.topSectionItemContent}>
+                      <p className={styles.topSectionItemName}>{user.username}</p>
+                      <p className={styles.topSectionItemRole}>{user.user_role}</p>
+                    </div>
+                    <span className={styles.topSectionItemBadge}>
+                      {user.action_count}
+                    </span>
                   </div>
-                  <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-medium">
-                    {user.action_count}
-                  </span>
-                </div>
-              ))}
+                ))
+              ) : (
+                <div className={styles.emptyState}>No user data available</div>
+              )}
             </div>
           </div>
 
           {/* Top Resources */}
-          <div className="bg-white rounded-lg shadow">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h3 className="font-semibold text-gray-900">Top Resources (Last 7 days)</h3>
+          <div className={styles.topSection}>
+            <div className={styles.topSectionHeader}>
+              <h3 className={styles.topSectionTitle}>📦 Top Resources (Last 7 days)</h3>
             </div>
-            <div className="divide-y">
-              {stats.topResources.map((resource) => (
-                <div
-                  key={resource.resource_type}
-                  className="px-6 py-3 hover:bg-gray-50 flex justify-between items-center cursor-pointer"
-                  onClick={() =>
-                    handleFilterChange({
-                      resourceType: resource.resource_type,
-                      offset: 0,
-                    })
-                  }
-                >
-                  <p className="font-medium text-gray-900 capitalize">{resource.resource_type}</p>
-                  <span className="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-sm font-medium">
-                    {resource.change_count}
-                  </span>
-                </div>
-              ))}
+            <div className={styles.topSectionList}>
+              {stats.topResources && stats.topResources.length > 0 ? (
+                stats.topResources.map((resource) => (
+                  <div
+                    key={resource.resource_type}
+                    className={styles.topSectionItem}
+                    onClick={() =>
+                      handleFilterChange({
+                        resourceType: resource.resource_type,
+                        offset: 0,
+                      })
+                    }
+                  >
+                    <p className={styles.topSectionItemName}>
+                      {resource.resource_type.charAt(0).toUpperCase() + resource.resource_type.slice(1)}
+                    </p>
+                    <span className={`${styles.topSectionItemBadge} ${styles.topSectionItemBadgePurple}`}>
+                      {resource.change_count}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <div className={styles.emptyState}>No resource data available</div>
+              )}
             </div>
           </div>
         </div>

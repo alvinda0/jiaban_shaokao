@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AuditLog } from '@/services/audit.service'
 import AuditLogDetail from './AuditLogDetail'
+import styles from './AuditLogsTable.module.css'
 
 interface AuditLogsTableProps {
   logs: AuditLog[]
@@ -27,25 +28,25 @@ export default function AuditLogsTable({
 
   const currentPage = Math.floor(pagination.offset / pagination.limit) + 1
 
-  const getActionBadgeColor = (action: string) => {
+  const getActionBadgeClass = (action: string) => {
     switch (action) {
       case 'POST':
-        return 'bg-green-100 text-green-800'
+        return styles.badgeGreen
       case 'PUT':
       case 'PATCH':
-        return 'bg-blue-100 text-blue-800'
+        return styles.badgeBlue
       case 'DELETE':
-        return 'bg-red-100 text-red-800'
+        return styles.badgeRed
       default:
-        return 'bg-gray-100 text-gray-800'
+        return styles.badgeBlue
     }
   }
 
-  const getStatusBadgeColor = (statusCode: number) => {
-    if (statusCode >= 200 && statusCode < 300) return 'bg-green-100 text-green-800'
-    if (statusCode >= 300 && statusCode < 400) return 'bg-yellow-100 text-yellow-800'
-    if (statusCode >= 400 && statusCode < 500) return 'bg-orange-100 text-orange-800'
-    return 'bg-red-100 text-red-800'
+  const getStatusBadgeClass = (statusCode: number) => {
+    if (statusCode >= 200 && statusCode < 300) return styles.badgeGreen
+    if (statusCode >= 300 && statusCode < 400) return styles.badgeBlue
+    if (statusCode >= 400 && statusCode < 500) return styles.badgeOrange
+    return styles.badgeRed
   }
 
   const handleRowClick = (log: AuditLog) => {
@@ -60,14 +61,14 @@ export default function AuditLogsTable({
 
   return (
     <>
-      <div className="bg-white rounded-lg shadow overflow-hidden">
+      <div className={styles.container}>
         {/* Header with Refresh */}
-        <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
-          <h3 className="font-semibold text-gray-900">Recent Activity</h3>
+        <div className={styles.header}>
+          <h3 className={styles.headerTitle}>Recent Activity</h3>
           <button
             onClick={onRefresh}
             disabled={loading}
-            className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 transition-colors text-sm"
+            className={styles.refreshButton}
           >
             🔄 Refresh
           </button>
@@ -75,90 +76,64 @@ export default function AuditLogsTable({
 
         {/* Loading State */}
         {loading && (
-          <div className="px-6 py-8 text-center">
-            <div className="inline-block animate-spin">⏳</div>
-            <p className="text-gray-600 mt-2">Loading audit logs...</p>
+          <div className={styles.loading}>
+            <div className={styles.loadingSpinner}>⏳</div>
+            <p className={styles.loadingText}>Loading audit logs...</p>
           </div>
         )}
 
         {/* Empty State */}
         {!loading && logs.length === 0 && (
-          <div className="px-6 py-8 text-center">
-            <p className="text-gray-600">No audit logs found</p>
+          <div className={styles.empty}>
+            <p className={styles.emptyText}>No audit logs found</p>
           </div>
         )}
 
         {/* Table */}
         {!loading && logs.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200">
+          <div className={styles.tableWrapper}>
+            <table className={styles.table}>
+              <thead className={styles.thead}>
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
-                    Time
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
-                    User
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
-                    Action
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
-                    Resource
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
-                    Device
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
-                    IP Address
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
-                    Action
-                  </th>
+                  <th className={styles.th}>Time</th>
+                  <th className={styles.th}>User</th>
+                  <th className={styles.th}>Action</th>
+                  <th className={styles.th}>Resource</th>
+                  <th className={styles.th}>Device</th>
+                  <th className={styles.th}>IP Address</th>
+                  <th className={styles.th}>Status</th>
+                  <th className={styles.th}>Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
+              <tbody className={styles.tbody}>
                 {logs.map((log) => (
-                  <tr
-                    key={log.id}
-                    className="hover:bg-gray-50 cursor-pointer transition-colors"
-                    onClick={() => handleRowClick(log)}
-                  >
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                      {formatDate(log.created_at)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm">
-                        <p className="font-medium text-gray-900">{log.username}</p>
-                        <p className="text-xs text-gray-500">{log.user_role || 'N/A'}</p>
+                  <tr key={log.id} onClick={() => handleRowClick(log)}>
+                    <td className={styles.td}>{formatDate(log.created_at)}</td>
+                    <td className={styles.td}>
+                      <div>
+                        <p style={{ fontWeight: 500 }}>{log.username}</p>
+                        <p style={{ fontSize: '0.75rem', color: '#6b7280' }}>{log.user_role || 'N/A'}</p>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 py-1 rounded text-xs font-medium ${getActionBadgeColor(log.action)}`}>
+                    <td className={styles.td}>
+                      <span className={`${styles.badge} ${getActionBadgeClass(log.action)}`}>
                         {log.action}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                      <span className="font-mono text-xs">{log.resource_type}</span>
-                      {log.resource_id && <span className="text-gray-500">#{log.resource_id}</span>}
+                    <td className={styles.td}>
+                      <span className={styles.monospace}>{log.resource_type}</span>
+                      {log.resource_id && <span style={{ color: '#6b7280' }}>#{log.resource_id}</span>}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                      {log.device_type}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-600">
-                      {log.ip_address}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 py-1 rounded text-xs font-medium ${getStatusBadgeColor(log.status_code)}`}>
+                    <td className={styles.td}>{log.device_type}</td>
+                    <td className={`${styles.td} ${styles.monospace}`}>{log.ip_address}</td>
+                    <td className={styles.td}>
+                      <span className={`${styles.badge} ${getStatusBadgeClass(log.status_code)}`}>
                         {log.status_code}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
+                    <td className={styles.td}>
                       <button
-                        className="text-blue-600 hover:text-blue-800 font-medium"
+                        className={styles.actionButton}
                         onClick={(e) => {
                           e.stopPropagation()
                           handleRowClick(log)
@@ -177,17 +152,17 @@ export default function AuditLogsTable({
 
       {/* Pagination */}
       {!loading && logs.length > 0 && (
-        <div className="mt-6 flex justify-between items-center">
-          <div className="text-sm text-gray-600">
+        <div className={styles.pagination}>
+          <div className={styles.paginationInfo}>
             Showing {pagination.offset + 1} to{' '}
             {Math.min(pagination.offset + pagination.limit, pagination.total)} of{' '}
             {pagination.total} records
           </div>
-          <div className="flex gap-2">
+          <div className={styles.paginationButtons}>
             <button
               onClick={() => onPageChange(currentPage - 1)}
               disabled={currentPage === 1}
-              className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+              className={styles.paginationButton}
             >
               Previous
             </button>
@@ -198,10 +173,8 @@ export default function AuditLogsTable({
                 <button
                   key={pageNum}
                   onClick={() => onPageChange(pageNum)}
-                  className={`px-3 py-2 rounded-lg text-sm font-medium ${
-                    pageNum === currentPage
-                      ? 'bg-blue-600 text-white'
-                      : 'border border-gray-300 hover:bg-gray-50'
+                  className={`${styles.paginationButton} ${
+                    pageNum === currentPage ? styles.paginationButtonActive : ''
                   }`}
                 >
                   {pageNum}
@@ -211,7 +184,7 @@ export default function AuditLogsTable({
             <button
               onClick={() => onPageChange(currentPage + 1)}
               disabled={currentPage === pagination.pages}
-              className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+              className={styles.paginationButton}
             >
               Next
             </button>
