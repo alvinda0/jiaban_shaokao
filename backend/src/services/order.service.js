@@ -2212,10 +2212,14 @@ class OrderService {
         subtotal = Math.round(subtotal);
         
         // Apply discount proportionally to this bill
+        // BUT: For category/item vouchers, we'll apply discounts later (per-bill logic)
+        // So for now, only apply discount for GENERAL vouchers
         let bill_discount = 0;
-        if (discountRatio > 0) {
+        if (discountRatio > 0 && (!voucherInfo || voucherInfo.scope_type === 'general')) {
           bill_discount = Math.round(subtotal * discountRatio);
-          console.log(`  Bill ${i + 1}: subtotal=${subtotal}, discount=${bill_discount}`);
+          console.log(`  Bill ${i + 1}: subtotal=${subtotal}, discount=${bill_discount} (general voucher)`);
+        } else if (discountRatio > 0) {
+          console.log(`  Bill ${i + 1}: subtotal=${subtotal}, discount=0 (category/item voucher - will be applied later)`);
         }
         
         // Subtotal after discount
@@ -2339,6 +2343,15 @@ class OrderService {
         // Get the total discount from order
         const totalOrderDiscount = parseFloat(order.discount_total) || 0;
         
+        // Delete any existing order-level discount (from before split)
+        console.log('🗑️ Removing order-level discount...');
+        const deleteResult = await pool.query(
+          `DELETE FROM order_discounts 
+           WHERE order_id = $1 AND (applied_stage = 'order' OR applied_stage = 'payment')`,
+          [order_id]
+        );
+        console.log(`🗑️ Deleted ${deleteResult.rowCount} order-level discounts`);
+        
         // First pass: calculate total applicable amount across all bills
         let totalApplicableAmount = 0;
         const billApplicableData = [];
@@ -2437,14 +2450,6 @@ class OrderService {
           
           console.log(`✅ Total discount distributed: ${distributedTotal}`);
         }
-        
-        // Remove the discount from order since it's now applied to specific bills
-        console.log('🗑️ Removing order-level discount...');
-        await pool.query(
-          `DELETE FROM order_discounts 
-           WHERE order_id = $1 AND applied_stage = 'payment'`,
-          [order_id]
-        );
       }
       
       // Mark order as split
