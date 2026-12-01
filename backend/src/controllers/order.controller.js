@@ -951,6 +951,9 @@ const getOrderBills = async (req, res) => {
           quantity: parseNum(item.qty),
           unit_price: parseNum(item.unit_price || item.calculated_unit_price || 0),
           total_price: parseNum(item.amount),
+          product_name: item.product_name,
+          category_id: item.category_id,
+          category_name: item.category_name,
         })),
         payments: bill.payments ? bill.payments.map(p => ({
           id: p.id,

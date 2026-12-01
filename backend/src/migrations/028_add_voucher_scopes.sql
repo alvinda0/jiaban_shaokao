@@ -1,8 +1,11 @@
 -- Add scope type to vouchers
-CREATE TYPE voucher_scope_type AS ENUM ('general', 'category', 'item');
+DO $$ BEGIN
+  CREATE TYPE voucher_scope_type AS ENUM ('general', 'category', 'item');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 ALTER TABLE vouchers 
-ADD COLUMN scope_type voucher_scope_type NOT NULL DEFAULT 'general';
+ADD COLUMN IF NOT EXISTS scope_type voucher_scope_type NOT NULL DEFAULT 'general';
 
 -- Create table for voucher categories
 CREATE TABLE IF NOT EXISTS voucher_categories (

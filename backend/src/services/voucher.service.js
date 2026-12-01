@@ -114,17 +114,33 @@ class VoucherService {
     // Filter cart items based on scope_type
     let applicableItems = cart.items || [];
     
+    console.log('🔎 Voucher scope_type:', voucher.scope_type);
+    console.log('📦 Voucher categories:', voucher.categories);
+    console.log('📦 Voucher products:', voucher.products);
+    console.log('🛒 Cart items before filtering:', applicableItems.map(item => ({
+      product_id: item.product_id,
+      category_id: item.category_id,
+      quantity: item.quantity,
+      price: item.price
+    })));
+    
     if (voucher.scope_type === 'category') {
       applicableItems = applicableItems.filter(item => {
         // Item harus memiliki salah satu kategori dari voucher_categories
-        return voucher.categories && voucher.categories.some(cat => cat.id === item.category_id);
+        const isApplicable = voucher.categories && voucher.categories.some(cat => cat.id === item.category_id);
+        console.log(`  → Item ${item.product_id} (category ${item.category_id}): ${isApplicable ? '✅ applicable' : '❌ not applicable'}`);
+        return isApplicable;
       });
     } else if (voucher.scope_type === 'item') {
       applicableItems = applicableItems.filter(item => {
         // Item harus ada di voucher_items
-        return voucher.products && voucher.products.some(prod => prod.id === item.product_id);
+        const isApplicable = voucher.products && voucher.products.some(prod => prod.id === item.product_id);
+        console.log(`  → Item ${item.product_id}: ${isApplicable ? '✅ applicable' : '❌ not applicable'}`);
+        return isApplicable;
       });
     }
+    
+    console.log('✅ Applicable items after filtering:', applicableItems.length);
     
     // Jika ada scope dan tidak ada items yang applicable
     if ((voucher.scope_type === 'category' || voucher.scope_type === 'item') && applicableItems.length === 0) {
