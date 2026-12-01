@@ -650,8 +650,17 @@ class OrderService {
     
     // Check if voucher exists in notes
     if (order.notes && order.notes.includes('Voucher:') && subtotal > 0) {
+      console.log('🎫🎫🎫 VOUCHER FOUND IN NOTES 🎫🎫🎫');
       const voucherMatch = order.notes.match(/Voucher:\s*([A-Z0-9]+)/i);
       console.log('🔍 Regex match result:', voucherMatch);
+      console.log('🔍 Notes:', order.notes);
+      console.log('🔍 Order items for cart:', JSON.stringify(activeItems.map(i => ({
+        product_id: i.product_id,
+        category_id: i.category_id,
+        qty: i.qty,
+        unit_price: i.unit_price,
+        line_total: i.line_total
+      })), null, 2));
       
       if (voucherMatch) {
         const voucher_code = voucherMatch[1];
@@ -660,15 +669,18 @@ class OrderService {
         // Check if voucher discount already exists
         const existingDiscounts = await OrderModel.getOrderDiscounts(order_id);
         console.log('🔍 All existing discounts:', JSON.stringify(existingDiscounts, null, 2));
+        console.log('🔍 existingDiscounts count:', existingDiscounts.length);
         
         const existingVoucherDiscount = existingDiscounts.find(d => d.name && d.name.toLowerCase().includes('voucher'));
         console.log('🔍 Existing voucher discount:', existingVoucherDiscount ? JSON.stringify(existingVoucherDiscount, null, 2) : 'NONE');
+        console.log('🔍 existingVoucherDiscount is:', existingVoucherDiscount ? 'FOUND' : 'NOT FOUND');
         
         // Prepare cartData for validation (used for both first time and recalculation)
         const cartData = {
           subtotal,
           items: activeItems.map(item => ({
             product_id: item.product_id,
+            category_id: item.category_id,
             quantity: item.qty,
             price: item.unit_price,
             line_total: item.line_total
@@ -1014,6 +1026,7 @@ class OrderService {
             console.log('📦 Bill item:', {
               order_item_id: item.order_item_id,
               product_id: item.product_id,
+              category_id: item.category_id,
               qty: item.qty,
               unit_price: item.unit_price,
               calculated_unit_price: item.calculated_unit_price,
@@ -1023,6 +1036,7 @@ class OrderService {
             
             return {
               product_id: item.product_id,
+              category_id: item.category_id,
               quantity: item.qty,
               price: unitPrice,
               line_total: parseFloat(item.amount || 0)

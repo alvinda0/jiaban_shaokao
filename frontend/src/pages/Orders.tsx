@@ -59,6 +59,7 @@ export default function Orders() {
     tax: number;
     serviceCharge: number;
     orderType: 'dine_in' | 'take_away' | 'takeaway' | 'delivery';
+    items: Array<{ product_id: string; product_name?: string; category_id?: string; category_name?: string; quantity: number; price?: number; line_total?: number }>;
   } | null>(null);
   
   // Sales report modal
@@ -470,6 +471,24 @@ export default function Orders() {
     const bill = viewSplitBillsOrder.bills?.find(b => b.id === billId);
     if (!bill) return;
     
+    // Map bill items to format needed by PaymentModal
+    let billItems: Array<{ product_id: string; product_name?: string; category_id?: string; category_name?: string; quantity: number; price?: number; line_total?: number }> = [];
+    if (bill.items) {
+      billItems = bill.items.map((billItem: any) => {
+        // Find the original order item to get product info
+        const orderItem = viewSplitBillsOrder.items?.find((oi: any) => oi.id === billItem.order_item_id);
+        return {
+          product_id: orderItem?.product_id || '',
+          product_name: orderItem?.product_name || '',
+          category_id: orderItem?.category_id,
+          category_name: orderItem?.category_name,
+          quantity: billItem.qty,
+          price: billItem.unit_price,
+          line_total: billItem.line_total,
+        };
+      });
+    }
+    
     // Close view modal and open payment modal for this specific bill
     setShowViewSplitBillsModal(false);
     
@@ -483,6 +502,7 @@ export default function Orders() {
       tax: bill.tax_total,
       serviceCharge: bill.service_charge_total,
       orderType: viewSplitBillsOrder.order_type,
+      items: billItems,
     });
     setShowBillPaymentModal(true);
   };
@@ -745,6 +765,10 @@ export default function Orders() {
                   onMergeOrder={handleMergeOrderFromList}
                   onPayment={handlePayment}
                   onViewSplitBills={handleViewSplitBills}
+                  onGetOrderDetails={async (orderId) => {
+                    const response = await orderService.getOrderDetailsAdmin(currentStoreId, orderId);
+                    return response.data;
+                  }}
                   selectedOrderId={selectedOrderId || undefined}
                   availablePromos={availableVouchers}
                   currentPage={currentPage}
@@ -877,6 +901,7 @@ export default function Orders() {
           orderTax={billPaymentData.tax}
           orderServiceCharge={billPaymentData.serviceCharge}
           orderType={billPaymentData.orderType}
+          orderItems={billPaymentData.items}
           availablePromos={availableVouchers}
           onPayment={handleBillPaymentSubmit}
         />

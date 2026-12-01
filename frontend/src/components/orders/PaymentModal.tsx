@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { X, CreditCard, Wallet, Smartphone, ShoppingBag, Gift } from 'lucide-react';
+import { X, CreditCard, Wallet, Smartphone, ShoppingBag, Gift, AlertCircle } from 'lucide-react';
 import styles from './PaymentModal.module.css';
+import { validateVoucher } from '@/services/voucher.service';
 
 interface PaymentModalProps {
   isOpen: boolean;
@@ -13,6 +14,7 @@ interface PaymentModalProps {
   orderServiceCharge?: number;
   orderType?: 'dine_in' | 'take_away' | 'takeaway' | 'delivery';
   availablePromos?: PromoCode[];
+  orderItems?: Array<{ product_id: string; product_name?: string; category_id?: string; category_name?: string; quantity: number; price?: number; line_total?: number }>;
   onPayment: (data: PaymentData) => void;
 }
 
@@ -54,8 +56,11 @@ export const PaymentModal = ({
   orderSubtotal = 0,
   orderDiscount = 0,
   orderDiscountName = '',
+  orderServiceCharge = 0,
+  orderTax = 0,
   orderType = 'dine_in',
   availablePromos = [],
+  orderItems = [],
   onPayment,
 }: PaymentModalProps) => {
   const [selectedMethod, setSelectedMethod] = useState<string | null>(null);
@@ -63,10 +68,12 @@ export const PaymentModal = ({
   const [referenceNo, setReferenceNo] = useState<string>('');
   const [selectedPromo, setSelectedPromo] = useState<string>('');
   const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [voucherValidation, setVoucherValidation] = useState<any>(null);
+  const [voucherError, setVoucherError] = useState<string>('');
 
   if (!isOpen) return null;
 
-  const formatCurrency = (value: number) => {
+  const formatCurrency = (value: number): string => {
     return `Rp ${Math.round(value).toLocaleString('id-ID')}`;
   };
 
@@ -74,75 +81,35 @@ export const PaymentModal = ({
     return parseFloat(value.replace(/[^0-9]/g, '')) || 0;
   };
 
-  const calculatePromoDiscount = (): number => {
-    // Debug: Log values
-    console.log('calculatePromoDiscount - orderDiscount:', orderDiscount, typeof orderDiscount);
-    console.log('calculatePromoDiscount - selectedPromo:', selectedPromo);
-    console.log('calculatePromoDiscount - availablePromos:', availablePromos);
-    
-    // Jika sudah ada diskon existing, tidak bisa pakai promo lagi
-    if (Number(orderDiscount) > 0) {
-      console.log('orderDiscount > 0, returning 0');
-      return 0;
-    }
-    
-    if (!selectedPromo) {
-      console.log('no selectedPromo, returning 0');
-      return 0;
-    }
-    
-    const promo = availablePromos.find(p => p.code === selectedPromo);
-    console.log('Found promo:', promo);
-    
-    if (!promo) {
-      console.log('promo not found, returning 0');
-      return 0;
-    }
-
-    const promoValue = Number(promo.value);
-    
-    if (promo.type === 'percentage') {
-      const discount = (orderSubtotal * promoValue) / 100;
-      console.log('percentage discount:', discount);
-      return discount;
-    } else {
-      console.log('fixed discount:', promoValue);
-      return promoValue;
-    }
-  };
-
-  const getTotalDiscount = (): number => {
-    return Number(orderDiscount) + calculatePromoDiscount();
-  };
-
-  const calculateFinalTotal = (): number => {
-    // If no promo selected, use order total from backend (source of truth)
-    const promoDiscount = calculatePromoDiscount();
-    
-    if (promoDiscount === 0) {
-      // No additional promo, use backend total
-      return orderTotal;
-    }
-    
-    // If promo selected, recalculate
-    const subtotalAfterPromo = orderSubtotal - Number(orderDiscount) - promoDiscount;
-    
-    // Use fixed rates: SC = 5%, PB1 = 10%
+  // Pre-calculate all values before rendering - use backend values when available
+  const promoDiscount = voucherValidation?.discount || 0;
+  const totalDiscount = Number(orderDiscount) + promoDiscount;
+  
+  // If voucher applied, recalculate SC and Tax based on new subtotal
+  let displayServiceCharge = Number(orderServiceCharge) || 0;
+  let displayTax = Number(orderTax) || 0;
+  let finalTotal = orderTotal;
+  
+  if (promoDiscount > 0) {
+    // Recalculate with voucher discount
+    const subtotalAfterDiscount = parseFloat(String(orderSubtotal)) - totalDiscount;
     const SC_RATE = 0.05;
     const PB1_RATE = 0.10;
     
-    const newSC = (orderType === 'dine_in') ? subtotalAfterPromo * SC_RATE : 0;
-    const newBaseForTax = subtotalAfterPromo + newSC;
-    const newTax = newBaseForTax * PB1_RATE;
+    // 1. SC dari subtotal after discount (hanya untuk dine_in)
+    displayServiceCharge = (orderType === 'dine_in') ? subtotalAfterDiscount * SC_RATE : 0;
     
-    return subtotalAfterPromo + newSC + newTax;
-  };
-
-  const calculateChange = (): number => {
-    const finalTotal = calculateFinalTotal();
-    const tenderedNum = parseAmount(tenderedAmount);
-    return tenderedNum - finalTotal;
-  };
+    // 2. Tax dari (subtotal after discount + SC)
+    const baseForTax = subtotalAfterDiscount + displayServiceCharge;
+    displayTax = baseForTax * PB1_RATE;
+    
+    // 3. Final total
+    finalTotal = subtotalAfterDiscount + displayServiceCharge + displayTax;
+  }
+  
+  const changeAmount = selectedMethod === 'cash' ? (parseAmount(tenderedAmount) - finalTotal) : 0;
+  const isValidPayment = selectedMethod && 
+    (selectedMethod === 'complimentary' || selectedMethod !== 'cash' || parseAmount(tenderedAmount) >= finalTotal);
 
   const handleMethodSelect = (methodId: string) => {
     setSelectedMethod(methodId);
@@ -155,9 +122,8 @@ export const PaymentModal = ({
   const handlePayment = () => {
     if (!selectedMethod) return;
 
-    const finalTotal = calculateFinalTotal();
     const tenderedNum = tenderedAmount ? parseAmount(tenderedAmount) : finalTotal;
-    const changeNum = selectedMethod === 'cash' ? calculateChange() : 0;
+    const changeNum = selectedMethod === 'cash' ? (tenderedNum - finalTotal) : 0;
 
     // Validate cash payment has enough tendered amount
     if (selectedMethod === 'cash' && tenderedNum < finalTotal) {
@@ -186,43 +152,42 @@ export const PaymentModal = ({
     setReferenceNo('');
     setSelectedPromo('');
     setShowPaymentForm(false);
+    setVoucherValidation(null);
+    setVoucherError('');
     onClose();
   };
 
-  const selectedMethodData = PAYMENT_METHODS.find(m => m.id === selectedMethod);
-  const changeAmount = selectedMethod === 'cash' ? calculateChange() : 0;
-  const promoDiscount = calculatePromoDiscount();
-  const totalDiscount = getTotalDiscount();
-  const finalTotal = calculateFinalTotal();
-  
-  // Recalculate tax and service charge based on promo
-  // URUTAN: SC dulu, baru PB1 (Tax)
-  const subtotalAfterDiscount = orderSubtotal - totalDiscount;
-  
-  // Use fixed rates: SC = 5%, PB1 = 10%
-  const SC_RATE = 0.05; // 5%
-  const PB1_RATE = 0.10; // 10%
-  
-  // 1. Service Charge dari subtotal after discount (only for dine_in)
-  const recalculatedSC = (orderType === 'dine_in') ? subtotalAfterDiscount * SC_RATE : 0;
-  
-  // 2. Tax dari (subtotal after discount + SC)
-  const newBaseForTax = subtotalAfterDiscount + recalculatedSC;
-  const recalculatedTax = newBaseForTax * PB1_RATE;
-  
-  const isValidPayment = selectedMethod && 
-    (selectedMethod === 'complimentary' || selectedMethod !== 'cash' || parseAmount(tenderedAmount) >= finalTotal);
+  const handlePromoSelect = async (promoCode: string) => {
+    console.log('Promo selected:', promoCode);
+    setSelectedPromo(promoCode);
+    setVoucherValidation(null);
+    setVoucherError('');
 
-  // Debug log
-  console.log('Render values:', {
-    selectedPromo,
-    promoDiscount,
-    totalDiscount,
-    subtotalAfterDiscount,
-    recalculatedTax,
-    recalculatedSC,
-    finalTotal
-  });
+    if (!promoCode) return;
+
+    // Validate voucher with actual cart data
+    try {
+      const result = await validateVoucher({
+        code: promoCode,
+        cart: {
+          subtotal: orderSubtotal,
+          items: orderItems,
+        },
+      });
+
+      console.log('Voucher validation result:', result);
+      setVoucherValidation(result.data);
+      setVoucherError('');
+    } catch (err: any) {
+      console.error('Voucher validation error:', err);
+      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to validate voucher';
+      setVoucherError(errorMessage);
+      setVoucherValidation(null);
+      setSelectedPromo(''); // Reset selection on error
+    }
+  };
+
+  const selectedMethodData = PAYMENT_METHODS.find(m => m.id === selectedMethod);
 
   return (
     <div className={styles.overlay} onClick={handleClose}>
@@ -240,6 +205,28 @@ export const PaymentModal = ({
             <div className={styles.totalLabel}>Rincian Tagihan</div>
             
             <div className={styles.breakdown}>
+              {/* Show order items detail */}
+              {orderItems && orderItems.length > 0 && (
+                <div className={styles.itemsDetail}>
+                  <div className={styles.itemsListHeader}>Daftar Item:</div>
+                  {orderItems.map((item, idx) => (
+                    <div key={idx} className={styles.itemRow}>
+                      <div className={styles.itemNameCol}>
+                        <div className={styles.itemName}>{item.product_name || `Item ${idx + 1}`}</div>
+                        <div className={styles.itemCategory}>{item.category_name || '-'}</div>
+                      </div>
+                      <span className={styles.itemQtyCol}>
+                        {item.quantity}x
+                      </span>
+                      <span className={styles.itemPriceCol}>
+                        {formatCurrency((item.line_total || (item.price || 0) * item.quantity))}
+                      </span>
+                    </div>
+                  ))}
+                  <div className={styles.itemsDivider}></div>
+                </div>
+              )}
+              
               <div className={styles.breakdownRow}>
                 <span className={styles.breakdownLabel}>Subtotal</span>
                 <span className={styles.breakdownValue}>{formatCurrency(orderSubtotal)}</span>
@@ -249,7 +236,7 @@ export const PaymentModal = ({
                 <div className={styles.breakdownRow}>
                   <span className={styles.breakdownLabel}>
                     Diskon
-                    {selectedPromo && promoDiscount > 0 && (
+                    {selectedPromo && voucherValidation && (
                       <span className={styles.promoTag}> ({selectedPromo})</span>
                     )}
                     {orderDiscount > 0 && orderDiscountName && !selectedPromo && (
@@ -262,20 +249,20 @@ export const PaymentModal = ({
                 </div>
               )}
               
-              {recalculatedSC > 0 && (
+              {Number(displayServiceCharge) > 0 && (
                 <div className={styles.breakdownRow}>
                   <span className={styles.breakdownLabel}>Service Charge</span>
                   <span className={styles.breakdownValue}>
-                    {formatCurrency(recalculatedSC)}
+                    {formatCurrency(displayServiceCharge)}
                   </span>
                 </div>
               )}
               
-              {recalculatedTax > 0 && (
+              {Number(displayTax) > 0 && (
                 <div className={styles.breakdownRow}>
                   <span className={styles.breakdownLabel}>Pajak</span>
                   <span className={styles.breakdownValue}>
-                    {formatCurrency(recalculatedTax)}
+                    {formatCurrency(displayTax)}
                   </span>
                 </div>
               )}
@@ -362,10 +349,7 @@ export const PaymentModal = ({
                         <select
                           className={styles.select}
                           value={selectedPromo}
-                          onChange={(e) => {
-                            console.log('Promo selected:', e.target.value);
-                            setSelectedPromo(e.target.value);
-                          }}
+                          onChange={(e) => handlePromoSelect(e.target.value)}
                         >
                           <option value="">Pilih Promo</option>
                           {availablePromos.map((promo) => (
@@ -377,7 +361,44 @@ export const PaymentModal = ({
                             </option>
                           ))}
                         </select>
-                        {selectedPromo && (
+                        {voucherError && (
+                          <div className={styles.promoError}>
+                            <AlertCircle className="w-4 h-4" />
+                            <span>{voucherError}</span>
+                          </div>
+                        )}
+                        {voucherValidation && (
+                          <div className={styles.voucherBreakdown}>
+                            {/* Show voucher scope details */}
+                            {voucherValidation.voucher?.scope_type && voucherValidation.voucher?.scope_info && (
+                              <div className={styles.scopeSection}>
+                                <div className={styles.scopeTitle}>
+                                  Rincian Diskon:
+                                </div>
+                                <ul className={styles.scopeList}>
+                                  {voucherValidation.voucher.scope_info.map((item: any) => (
+                                    <li key={item.id}>
+                                      <span className={styles.scopeItemName}>{item.name}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                                <div className={styles.applicableInfo}>
+                                  <span>Items terpengaruh: {voucherValidation.applicable_items_count}</span>
+                                  <span>Subtotal applicable: {formatCurrency(voucherValidation.applicable_subtotal)}</span>
+                                </div>
+                              </div>
+                            )}
+                            {voucherValidation && (
+                              <div className={styles.voucherDiscount}>
+                                <span>Potongan harga:</span>
+                                <span className={styles.discountAmount}>
+                                  {formatCurrency(voucherValidation.discount || 0)}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        {selectedPromo && !voucherError && !voucherValidation && (
                           <div className={styles.promoInfo}>
                             {availablePromos.find(p => p.code === selectedPromo)?.description}
                           </div>

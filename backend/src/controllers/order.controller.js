@@ -159,6 +159,9 @@ const createOrder = async (req, res) => {
           created_by,
         }, store_id);
       }
+      
+      // Recalculate totals after all items added (to apply voucher if present)
+      await OrderService.recalculateOrderTotals(order.id, order_type || 'dine_in');
     }
 
     // Get full order details with items

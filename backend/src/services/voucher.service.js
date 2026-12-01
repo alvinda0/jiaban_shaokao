@@ -111,9 +111,40 @@ class VoucherService {
       throw { status: 400, message: 'Invalid cart data' };
     }
 
-    const cartSubtotal = parseFloat(cart.subtotal || 0);
-    if (!Number.isFinite(cartSubtotal)) {
-      throw { status: 400, message: `Invalid subtotal: ${cart.subtotal}` };
+    // Filter cart items based on scope_type
+    let applicableItems = cart.items || [];
+    
+    if (voucher.scope_type === 'category') {
+      applicableItems = applicableItems.filter(item => {
+        // Item harus memiliki salah satu kategori dari voucher_categories
+        return voucher.categories && voucher.categories.some(cat => cat.id === item.category_id);
+      });
+    } else if (voucher.scope_type === 'item') {
+      applicableItems = applicableItems.filter(item => {
+        // Item harus ada di voucher_items
+        return voucher.products && voucher.products.some(prod => prod.id === item.product_id);
+      });
+    }
+    
+    // Jika ada scope dan tidak ada items yang applicable
+    if ((voucher.scope_type === 'category' || voucher.scope_type === 'item') && applicableItems.length === 0) {
+      const scopeLabel = voucher.scope_type === 'category' ? 'kategori' : 'produk';
+      throw { 
+        status: 400, 
+        message: `Voucher ini hanya berlaku untuk ${scopeLabel} tertentu. Tidak ada item yang applicable di keranjang Anda.` 
+      };
+    }
+
+    // Hitung subtotal dari applicable items
+    let applicableSubtotal = 0;
+    if (applicableItems.length > 0) {
+      applicableSubtotal = applicableItems.reduce((sum, item) => {
+        return sum + (parseFloat(item.price || 0) * parseFloat(item.quantity || 0));
+      }, 0);
+    }
+
+    if (!Number.isFinite(applicableSubtotal)) {
+      throw { status: 400, message: 'Invalid cart subtotal' };
     }
 
     let discount = 0;
@@ -122,7 +153,7 @@ class VoucherService {
 
     if (voucher.type === 'discount') {
       // Check minimum purchase (skip during recalculation)
-      if (!skipMinPurchaseCheck && cartSubtotal < voucher.min_purchase) {
+      if (!skipMinPurchaseCheck && applicableSubtotal < voucher.min_purchase) {
         throw { 
           status: 400, 
           message: `Minimum purchase of Rp ${Math.round(voucher.min_purchase).toLocaleString('id-ID')} required` 
@@ -130,7 +161,7 @@ class VoucherService {
       }
 
       console.log('💰 Calculating discount:', {
-        subtotal: cartSubtotal,
+        applicable_subtotal: applicableSubtotal,
         discount_type: voucher.discount_type,
         discount_value: voucher.discount_value,
         max_discount: voucher.max_discount,
@@ -138,7 +169,7 @@ class VoucherService {
       });
 
       if (voucher.discount_type === 'percentage') {
-        discount = (cartSubtotal * voucher.discount_value) / 100;
+        discount = (applicableSubtotal * voucher.discount_value) / 100;
         
         console.log('📊 Percentage discount calculated:', discount);
         
@@ -151,12 +182,12 @@ class VoucherService {
       } else if (voucher.discount_type === 'fixed') {
         discount = voucher.discount_value;
         
-        if (discount > cartSubtotal) {
-          discount = cartSubtotal;
+        if (discount > applicableSubtotal) {
+          discount = applicableSubtotal;
         }
       }
     } else if (voucher.type === 'bundle') {
-      const bundleItem = cart.items?.find(item => item.product_id === voucher.bundle_product_id);
+      const bundleItem = applicableItems.find(item => item.product_id === voucher.bundle_product_id);
       
       if (!bundleItem || bundleItem.quantity < voucher.bundle_qty) {
         throw { 
@@ -176,13 +207,17 @@ class VoucherService {
     if (!Number.isFinite(discount)) {
       console.error('❌ Discount is NaN!', {
         discount,
-        cartSubtotal,
+        applicable_subtotal: applicableSubtotal,
         voucher_discount_type: voucher.discount_type,
         voucher_discount_value: voucher.discount_value,
         voucher_max_discount: voucher.max_discount
       });
       throw { status: 400, message: `Invalid discount calculation: ${discount}` };
     }
+
+    // Hitung final total dari cart subtotal (not applicable subtotal)
+    const cartSubtotal = parseFloat(cart.subtotal || 0);
+    const finalTotal = Math.round(cartSubtotal - discount);
 
     return {
       voucher: {
@@ -193,11 +228,19 @@ class VoucherService {
         discount_type: voucher.discount_type,
         bundle_product_id: voucher.bundle_product_id,
         bundle_qty: voucher.bundle_qty,
+        scope_type: voucher.scope_type,
+        scope_info: voucher.scope_type === 'category' 
+          ? voucher.categories 
+          : voucher.scope_type === 'item'
+          ? voucher.products
+          : null
       },
       discount: Math.round(discount),
+      applicable_items_count: applicableItems.length,
+      applicable_subtotal: Math.round(applicableSubtotal),
       bundleApplied,
       bundleItemCount,
-      finalTotal: Math.round(cart.subtotal - discount)
+      finalTotal
     };
   }
 }

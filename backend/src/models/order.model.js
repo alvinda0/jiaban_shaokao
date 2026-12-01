@@ -352,7 +352,9 @@ class OrderModel {
   static async getOrderItems(order_id) {
     const result = await pool.query(
       `SELECT oi.*, 
+              p.id as product_id_ref,
               p.name as current_product_name,
+              c.id as category_id,
               c.name as category_name,
               u.name as created_by_name,
               comp_user.name as complimentary_by_name,
@@ -380,7 +382,7 @@ class OrderModel {
        LEFT JOIN variant_options vo ON oiv.variant_option_id = vo.id
        LEFT JOIN variant_groups vg ON vo.variant_group_id = vg.id
        WHERE oi.order_id = $1
-       GROUP BY oi.id, p.name, c.name, u.name, comp_user.name, orig_order.order_number
+       GROUP BY oi.id, p.id, c.id, u.name, comp_user.name, orig_order.order_number
        ORDER BY oi.created_at ASC`,
       [order_id]
     );
@@ -955,14 +957,19 @@ class OrderModel {
         obi.order_item_id,
         obi.qty,
         obi.amount,
+        oi.product_id,
         oi.product_name,
         oi.unit_price,
+        c.id as category_id,
+        c.name as category_name,
         CASE 
           WHEN obi.qty > 0 THEN obi.amount / obi.qty 
           ELSE 0 
         END as calculated_unit_price
        FROM order_bill_items obi
        LEFT JOIN order_items oi ON obi.order_item_id = oi.id
+       LEFT JOIN products p ON oi.product_id = p.id
+       LEFT JOIN categories c ON p.category_id = c.id
        WHERE obi.bill_id = $1`,
       [bill_id]
     );

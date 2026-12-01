@@ -591,3 +591,163 @@
   color: #78350f;
   margin: 0;
 }
+
+/* Voucher Validation Styles */
+.promoError {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #fee2e2;
+  border: 1px solid #fca5a5;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #991b1b;
+  font-weight: 500;
+}
+
+.promoError svg {
+  flex-shrink: 0;
+  color: #dc2626;
+}
+
+.voucherBreakdown {
+  margin-top: 12px;
+  padding: 12px 16px;
+  background: #f0fdf4;
+  border: 2px solid #bbf7d0;
+  border-radius: 8px;
+}
+
+.scopeSection {
+  margin-bottom: 12px;
+}
+
+.scopeTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: #15803d;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.scopeList {
+  margin: 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.scopeList li {
+  font-size: 13px;
+  color: #15803d;
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+.scopeItemName {
+  display: inline-block;
+  padding: 2px 8px;
+  background: #dcfce7;
+  border-left: 2px solid #22c55e;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.applicableInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #bbf7d0;
+  font-size: 12px;
+  color: #15803d;
+}
+
+.applicableInfo span {
+  display: flex;
+  justify-content: space-between;
+}
+
+.voucherDiscount {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 10px;
+  border-top: 1px solid #bbf7d0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #15803d;
+}
+
+.discountAmount {
+  font-size: 16px;
+  font-weight: 700;
+  color: #22c55e;
+}
+
+/* Item Details */
+.itemsDetail {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #c99700;
+}
+
+.itemsListHeader {
+  font-size: 12px;
+  font-weight: 700;
+  color: #000 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+.itemRow {
+  display: grid;
+  grid-template-columns: 1fr 60px 100px;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  font-size: 12px;
+  border-bottom: 1px solid #fde68a;
+}
+
+.itemNameCol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.itemName {
+  font-weight: 600;
+  color: #000 !important;
+  word-break: break-word;
+  font-size: 12px;
+}
+
+.itemCategory {
+  font-size: 11px;
+  color: #666 !important;
+  font-weight: 500;
+  font-style: italic;
+}
+
+.itemQtyCol {
+  text-align: center;
+  color: #333 !important;
+  font-weight: 500;
+}
+
+.itemPriceCol {
+  text-align: right;
+  font-weight: 600;
+  color: #000 !important;
+}
+
+.itemsDivider {
+  height: 1px;
+  background: #c99700;
+  margin: 8px 0;
+}
