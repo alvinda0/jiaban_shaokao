@@ -2110,12 +2110,42 @@ class OrderService {
       const bills = [];
       
       // Get order discount ratio (if any)
-      // If order has discount_total, calculate ratio to apply to each bill
-      const orderSubtotal = parseFloat(order.subtotal);
-      const orderDiscount = parseFloat(order.discount_total);
-      const discountRatio = orderSubtotal > 0 ? orderDiscount / orderSubtotal : 0;
+      // IMPORTANT: For category/item vouchers, discount only applies to applicable items
+      // Check if order has a category/item voucher applied
       
-      console.log(`💸 Order discount ratio: ${(discountRatio * 100).toFixed(2)}%`);
+      let voucherInfo = null;
+      let discountRatio = 0;
+      
+      // Parse voucher from order notes if any
+      if (order.notes && order.notes.includes('Voucher:')) {
+        const voucherMatch = order.notes.match(/Voucher:\s*([A-Z0-9_]+)/);
+        if (voucherMatch) {
+          const voucherCode = voucherMatch[1];
+          console.log('🎫 Found voucher in notes:', voucherCode);
+          
+          try {
+            voucherInfo = await VoucherModel.findByCode(voucherCode);
+            if (voucherInfo) {
+              console.log('📋 Voucher scope_type:', voucherInfo.scope_type);
+              console.log('📋 Voucher categories:', voucherInfo.categories);
+              console.log('📋 Voucher products:', voucherInfo.products);
+            }
+          } catch (err) {
+            console.warn('⚠️ Could not find voucher:', err.message);
+          }
+        }
+      }
+      
+      // Only use discount ratio for GENERAL vouchers
+      // For category/item vouchers, discounts will be applied per-bill based on applicable items
+      if (!voucherInfo || voucherInfo.scope_type === 'general') {
+        const orderSubtotal = parseFloat(order.subtotal);
+        const orderDiscount = parseFloat(order.discount_total);
+        discountRatio = orderSubtotal > 0 ? orderDiscount / orderSubtotal : 0;
+        console.log(`💸 Using proportional discount ratio (general voucher): ${(discountRatio * 100).toFixed(2)}%`);
+      } else {
+        console.log(`💸 Category/Item voucher detected - discount will be applied per bill based on applicable items`);
+      }
       
       for (let i = 0; i < split_data.length; i++) {
         const split = split_data[i];
@@ -2300,6 +2330,121 @@ class OrderService {
           // but log it for debugging
           recalculatedBills.push(bill);
         }
+      }
+      
+      // Apply category/item voucher discount to specific bills if applicable
+      if (voucherInfo && (voucherInfo.scope_type === 'category' || voucherInfo.scope_type === 'item')) {
+        console.log('🎯 Applying category/item voucher discounts to specific bills...');
+        
+        // Get the total discount from order
+        const totalOrderDiscount = parseFloat(order.discount_total) || 0;
+        
+        // First pass: calculate total applicable amount across all bills
+        let totalApplicableAmount = 0;
+        const billApplicableData = [];
+        
+        for (const bill of recalculatedBills) {
+          // Get bill items
+          const billItems = await OrderModel.getBillItems(bill.id);
+          console.log(`📋 Bill ${bill.bill_number} has ${billItems.length} items`);
+          
+          // Check if any items are applicable for voucher and calculate applicable amount
+          let billApplicableAmount = 0;
+          let hasApplicableItems = false;
+          
+          if (voucherInfo.scope_type === 'category') {
+            billApplicableAmount = billItems
+              .filter(item => voucherInfo.categories && voucherInfo.categories.some(cat => cat.id === item.category_id))
+              .reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
+            hasApplicableItems = billApplicableAmount > 0;
+          } else if (voucherInfo.scope_type === 'item') {
+            billApplicableAmount = billItems
+              .filter(item => voucherInfo.products && voucherInfo.products.some(prod => prod.id === item.product_id))
+              .reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
+            hasApplicableItems = billApplicableAmount > 0;
+          }
+          
+          console.log(`  Bill ${bill.bill_number}: applicable_amount=${billApplicableAmount}, hasApplicableItems=${hasApplicableItems}`);
+          
+          billApplicableData.push({
+            bill: bill,
+            billItems: billItems,
+            applicableAmount: billApplicableAmount,
+            hasApplicableItems: hasApplicableItems
+          });
+          
+          if (hasApplicableItems) {
+            totalApplicableAmount += billApplicableAmount;
+          }
+        }
+        
+        console.log(`💰 Total applicable amount across all bills: ${totalApplicableAmount}`);
+        console.log(`💰 Total discount to distribute: ${totalOrderDiscount}`);
+        
+        // Second pass: distribute discount proportionally to bills with applicable items
+        if (totalApplicableAmount > 0 && totalOrderDiscount > 0) {
+          let distributedTotal = 0;
+          
+          for (let i = 0; i < billApplicableData.length; i++) {
+            const data = billApplicableData[i];
+            
+            if (!data.hasApplicableItems) {
+              console.log(`  Bill ${data.bill.bill_number}: No applicable items, skipping discount`);
+              continue;
+            }
+            
+            // Calculate proportional discount for this bill
+            let billDiscount = 0;
+            if (i === billApplicableData.length - 1) {
+              // Last bill with applicable items: take remaining discount (handle rounding)
+              billDiscount = totalOrderDiscount - distributedTotal;
+            } else {
+              // Calculate proportional discount
+              billDiscount = Math.round((data.applicableAmount / totalApplicableAmount) * totalOrderDiscount);
+            }
+            
+            console.log(`  💰 Bill ${data.bill.bill_number}: applicable_amount=${data.applicableAmount}, discount=${billDiscount}`);
+            
+            if (billDiscount > 0) {
+              // Add discount to this bill
+              const discountResult = await OrderModel.addDiscount({
+                order_id,
+                order_item_id: null,
+                discount_id: null,
+                name: `Voucher: ${voucherInfo.code}`,
+                type: 'fixed',
+                value: billDiscount,
+                amount: billDiscount,
+                applied_stage: 'split',
+                approved_by: order.created_by,
+                applied_by: order.created_by,
+                bill_id: data.bill.id,
+              });
+              
+              console.log(`  ✅ Discount added to bill ${data.bill.bill_number}, ID: ${discountResult}`);
+              
+              // Recalculate bill totals again with the new discount
+              const updatedTotals = await this.recalculateBillTotals(data.bill.id);
+              recalculatedBills[billApplicableData.findIndex(b => b.bill.id === data.bill.id)] = {
+                ...data.bill,
+                ...updatedTotals
+              };
+              console.log(`  ✅ Bill ${data.bill.bill_number} recalculated with discount:`, updatedTotals);
+              
+              distributedTotal += billDiscount;
+            }
+          }
+          
+          console.log(`✅ Total discount distributed: ${distributedTotal}`);
+        }
+        
+        // Remove the discount from order since it's now applied to specific bills
+        console.log('🗑️ Removing order-level discount...');
+        await pool.query(
+          `DELETE FROM order_discounts 
+           WHERE order_id = $1 AND applied_stage = 'payment'`,
+          [order_id]
+        );
       }
       
       // Mark order as split
