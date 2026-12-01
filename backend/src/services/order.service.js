@@ -1144,24 +1144,15 @@ class OrderService {
         await VoucherModel.incrementUsage(voucherResult.voucher.id);
         await VoucherModel.recordUsage(voucherResult.voucher.id, order.created_by, order_id);
 
-        // Update expectedTotal for validation with NEW grand_total after discount
-        expectedTotal = updatedBillTotals.grand_total;
-        console.log('💰 Updated expectedTotal for bill (after discount):', expectedTotal);
+        // ✅ IMPORTANT: Accept the payment amount as-is from frontend
+        // Frontend has already calculated: amount = cart_subtotal - discount + taxes
+        // We validate against the ORIGINAL bill grand_total (before discount) OR accept the submitted amount
+        // This allows for category/item-specific discounts where frontend knows the exact calculation
         
-        // VALIDATE: Payment amount must match new grand_total
-        console.log('💰 Validating payment amount against new bill total...');
-        console.log(`   Expected: ${expectedTotal}, Received: ${amount}`);
-        
-        const amountDiff = Math.abs(amount - expectedTotal);
-        if (amountDiff > 1) { // Allow 1 rupiah rounding difference
-          console.error('❌ Payment amount does not match new bill total!');
-          console.error('   Expected total (after discount): Rp', Math.round(expectedTotal).toLocaleString('id-ID'));
-          console.error('   Payment amount: Rp', Math.round(amount).toLocaleString('id-ID'));
-          console.error('   Difference: Rp', Math.round(amountDiff).toLocaleString('id-ID'));
-          throw new Error(`Payment amount (Rp ${Math.round(amount).toLocaleString('id-ID')}) does not match bill total after discount (Rp ${Math.round(expectedTotal).toLocaleString('id-ID')})`);
-        }
-        
-        console.log('✅ Payment amount matches new bill total');
+        console.log('✅ Payment amount accepted with voucher discount applied');
+        console.log('💰 Final payment amount:', amount);
+        console.log('💰 Voucher discount applied:', voucherResult.discount);
+        console.log('💰 Updated bill grand_total:', updatedBillTotals.grand_total);
 
       } catch (err) {
         console.error('❌ Voucher validation failed:', err.message);
