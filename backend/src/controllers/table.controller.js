@@ -22,18 +22,13 @@ const getByStore = async (req, res) => {
   try {
     const tables = await tableModel.findByStore(req.params.storeId);
     
-    // Group by type
-    const grouped = {
-      reguler: [],
-      lantai2: [],
-      takeaway: [],
-      vvip: []
-    };
-    
+    // Group by type - dynamically support any type
+    const grouped = {};
     tables.forEach(t => {
-      if (grouped[t.type]) {
-        grouped[t.type].push(t);
+      if (!grouped[t.type]) {
+        grouped[t.type] = [];
       }
+      grouped[t.type].push(t);
     });
     
     return success(res, { tables, grouped }, 'Tables retrieved');
@@ -65,21 +60,30 @@ const create = async (req, res) => {
       const results = [];
       for (const t of tables) {
         if (!t.number) continue;
-        await tableModel.create({ 
-          store_id, 
-          number: t.number, 
-          type: t.type || 'reguler',
-          qr_url: t.qr_url 
-        });
-        results.push(t.number);
+        try {
+          await tableModel.create({ 
+            store_id, 
+            number: t.number, 
+            type: t.type || 'reguler',
+            qr_url: t.qr_url 
+          });
+          results.push(t.number);
+        } catch (innerErr) {
+          console.error(`Error creating table ${t.number}:`, innerErr.message);
+          throw innerErr;
+        }
       }
       const all = await tableModel.findByStore(store_id);
-      const grouped = {
-        reguler: all.filter(t => t.type === 'reguler'),
-        lantai2: all.filter(t => t.type === 'lantai2'),
-        takeaway: all.filter(t => t.type === 'takeaway'),
-        vvip: all.filter(t => t.type === 'vvip')
-      };
+      
+      // Group by type - dynamically support any type
+      const grouped = {};
+      all.forEach(t => {
+        if (!grouped[t.type]) {
+          grouped[t.type] = [];
+        }
+        grouped[t.type].push(t);
+      });
+      
       return success(res, { tables: all, grouped }, `${results.length} tables created`, 201);
     }
 
@@ -88,17 +92,21 @@ const create = async (req, res) => {
 
     await tableModel.create({ store_id, number, type: type || 'reguler', qr_url });
     const all = await tableModel.findByStore(store_id);
-    const grouped = {
-      reguler: all.filter(t => t.type === 'reguler'),
-      lantai2: all.filter(t => t.type === 'lantai2'),
-      takeaway: all.filter(t => t.type === 'takeaway'),
-      vvip: all.filter(t => t.type === 'vvip')
-    };
+    
+    // Group by type - dynamically support any type
+    const grouped = {};
+    all.forEach(t => {
+      if (!grouped[t.type]) {
+        grouped[t.type] = [];
+      }
+      grouped[t.type].push(t);
+    });
+    
     return success(res, { tables: all, grouped }, 'Table created', 201);
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY')
       return error(res, 'Table number already exists in this store', 409);
-    console.error(err);
+    console.error('Create table error:', err.message || err);
     return error(res, 'Internal Server Error', 500);
   }
 };

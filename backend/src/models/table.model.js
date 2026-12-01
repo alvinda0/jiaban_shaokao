@@ -5,13 +5,33 @@ const findByStore = async (store_id) => {
   const result = await pool.query(
     `SELECT * FROM tables 
      WHERE store_id = $1 
-     ORDER BY type ASC,
-              substring(number from '^[A-Za-z]+') ASC,
-              (substring(number from '[0-9]+$'))::INTEGER ASC,
-              number ASC`,
+     ORDER BY type ASC, number ASC`,
     [store_id]
   );
-  return result.rows;
+  
+  // Sort numerically in application level for better compatibility
+  return result.rows.sort((a, b) => {
+    if (a.type !== b.type) {
+      return a.type.localeCompare(b.type);
+    }
+    
+    // Extract prefix and number
+    const aMatch = a.number.match(/^([A-Za-z]+)(\d+)$|^([A-Za-z]+)$/);
+    const bMatch = b.number.match(/^([A-Za-z]+)(\d+)$|^([A-Za-z]+)$/);
+    
+    const aPrefix = aMatch ? (aMatch[1] || aMatch[3]) : a.number;
+    const aNum = aMatch ? (parseInt(aMatch[2]) || 0) : 0;
+    
+    const bPrefix = bMatch ? (bMatch[1] || bMatch[3]) : b.number;
+    const bNum = bMatch ? (parseInt(bMatch[2]) || 0) : 0;
+    
+    // Compare prefix first
+    const prefixCompare = aPrefix.localeCompare(bPrefix);
+    if (prefixCompare !== 0) return prefixCompare;
+    
+    // Then compare number
+    return aNum - bNum;
+  });
 };
 
 const findById = async (id) => {

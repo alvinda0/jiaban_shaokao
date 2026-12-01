@@ -23,6 +23,15 @@ const TYPE_COLORS: Record<string, string> = {
   vvip:     '#a855f7',
 }
 
+// Fungsi untuk mendapat warna, dengan fallback untuk custom type
+function getTypeColor(type: string): string {
+  return TYPE_COLORS[type] || '#94a3b8' // gray jika custom type
+}
+
+function getTypeLabel(type: string): string {
+  return TYPE_LABELS[type] || type // capitalize custom type
+}
+
 const TYPE_ORDER: string[] = ['reguler', 'lantai2', 'takeaway', 'vvip']
 
 // ── Single form ──────────────────────────────────────────────
@@ -55,9 +64,12 @@ interface GenForm {
   count: number       // jumlah meja
   type: string        // 'reguler' | 'lantai2' | 'takeaway' | 'vvip'
   qrUrlTemplate: string // misal https://domain.com/?table={number}&store_id={store_id}
+  format: 'simple' | 'suffix' // simple: A1, A2, A3 | suffix: A (1), A (2), A (3)
+  suffixStart: number  // nomor untuk suffix format
 }
 const defaultGen: GenForm = {
-  prefix: 'A', startNum: 1, count: 5, type: 'reguler', qrUrlTemplate: '',
+  prefix: 'A', startNum: 1, count: 5, type: 'reguler', qrUrlTemplate: '', 
+  format: 'simple', suffixStart: 1
 }
 
 // Parsing: pisahkan prefix huruf dan nomor akhir
@@ -95,8 +107,16 @@ export default function TablesPage() {
   const generatedPreview = useMemo(() => {
     if (!gen.prefix || gen.count < 1 || gen.count > 100) return []
     return Array.from({ length: gen.count }, (_, i) => {
-      const num = gen.startNum + i
-      const number = `${gen.prefix.toUpperCase()}${num}`
+      let number: string
+      if (gen.format === 'suffix') {
+        // Format: CLUB21 (1), CLUB21 (2), dst
+        const suffixNum = gen.suffixStart + i
+        number = `${gen.prefix.toUpperCase()} (${suffixNum})`
+      } else {
+        // Format: A1, A2, A3, dst (default)
+        const num = gen.startNum + i
+        number = `${gen.prefix.toUpperCase()}${num}`
+      }
       const qr_url = gen.qrUrlTemplate
         ? buildQrUrl(gen.qrUrlTemplate, number, storeId)
         : undefined
@@ -223,38 +243,80 @@ export default function TablesPage() {
       {isLoading && <div className={styles.loading}>Loading...</div>}
 
       {/* Table Grid - Grouped by Type */}
-      {allTables.length > 0 && TYPE_ORDER.map(type => {
-        const filtered = allTables.filter(t => t.type === type)
-        if (filtered.length === 0) return null
-        
-        return (
-          <section key={type} className={styles.section}>
-            <div className={styles.sectionHead}>
-              <span className={styles.typeLabel} style={{ color: TYPE_COLORS[type] }}>
-                {TYPE_LABELS[type]}
-              </span>
-              <span className={styles.typeCount}>{filtered.length} meja</span>
-            </div>
-            <div className={styles.tableGrid}>
-              {filtered.map(t => (
-                <div key={t.id} className={`${styles.tableCard} ${!t.is_active ? styles.tableCardInactive : ''}`}>
-                  <div className={styles.tableNumber}>{t.number}</div>
-                  <div className={styles.tableMeta}>
-                    <span className={t.is_active ? styles.badgeActive : styles.badgeInactive}>
-                      {t.is_active ? 'Aktif' : 'Non-aktif'}
-                    </span>
-                  </div>
-                  <div className={styles.tableActions}>
-                    <button className={styles.btnIcon} title="Lihat QR" onClick={() => setQrView(t)}>🔗</button>
-                    <button className={styles.btnIcon} title="Edit" onClick={() => openEdit(t)}>✏️</button>
-                    <button className={styles.btnIcon} title="Hapus" onClick={() => setConfirmDelete(t)}>🗑️</button>
-                  </div>
+      {allTables.length > 0 && (
+        <>
+          {/* Show preset types in order */}
+          {TYPE_ORDER.map(type => {
+            const filtered = allTables.filter(t => t.type === type)
+            if (filtered.length === 0) return null
+            
+            return (
+              <section key={type} className={styles.section}>
+                <div className={styles.sectionHead}>
+                  <span className={styles.typeLabel} style={{ color: getTypeColor(type) }}>
+                    {getTypeLabel(type)}
+                  </span>
+                  <span className={styles.typeCount}>{filtered.length} meja</span>
                 </div>
-              ))}
-            </div>
-          </section>
-        )
-      })}
+                <div className={styles.tableGrid}>
+                  {filtered.map(t => (
+                    <div key={t.id} className={`${styles.tableCard} ${!t.is_active ? styles.tableCardInactive : ''}`}>
+                      <div className={styles.tableNumber}>{t.number}</div>
+                      <div className={styles.tableMeta}>
+                        <span className={t.is_active ? styles.badgeActive : styles.badgeInactive}>
+                          {t.is_active ? 'Aktif' : 'Non-aktif'}
+                        </span>
+                      </div>
+                      <div className={styles.tableActions}>
+                        <button className={styles.btnIcon} title="Lihat QR" onClick={() => setQrView(t)}>🔗</button>
+                        <button className={styles.btnIcon} title="Edit" onClick={() => openEdit(t)}>✏️</button>
+                        <button className={styles.btnIcon} title="Hapus" onClick={() => setConfirmDelete(t)}>🗑️</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )
+          })}
+          
+          {/* Show custom types that are not in preset */}
+          {Object.keys(data?.data?.grouped || {})
+            .filter(type => !TYPE_ORDER.includes(type))
+            .sort()
+            .map(type => {
+              const filtered = data?.data?.grouped[type] || []
+              if (filtered.length === 0) return null
+              
+              return (
+                <section key={type} className={styles.section}>
+                  <div className={styles.sectionHead}>
+                    <span className={styles.typeLabel} style={{ color: getTypeColor(type) }}>
+                      {getTypeLabel(type)}
+                    </span>
+                    <span className={styles.typeCount}>{filtered.length} meja</span>
+                  </div>
+                  <div className={styles.tableGrid}>
+                    {filtered.map(t => (
+                      <div key={t.id} className={`${styles.tableCard} ${!t.is_active ? styles.tableCardInactive : ''}`}>
+                        <div className={styles.tableNumber}>{t.number}</div>
+                        <div className={styles.tableMeta}>
+                          <span className={t.is_active ? styles.badgeActive : styles.badgeInactive}>
+                            {t.is_active ? 'Aktif' : 'Non-aktif'}
+                          </span>
+                        </div>
+                        <div className={styles.tableActions}>
+                          <button className={styles.btnIcon} title="Lihat QR" onClick={() => setQrView(t)}>🔗</button>
+                          <button className={styles.btnIcon} title="Edit" onClick={() => openEdit(t)}>✏️</button>
+                          <button className={styles.btnIcon} title="Hapus" onClick={() => setConfirmDelete(t)}>🗑️</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )
+            })}
+        </>
+      )}
 
       {allTables.length === 0 && !isLoading && (
         <div className={styles.empty}>
@@ -302,11 +364,19 @@ export default function TablesPage() {
               {Object.keys(TYPE_LABELS).map(t => (
                 <button key={t} type="button"
                   className={`${styles.typeBtn} ${form.type === t ? styles.typeBtnActive : ''}`}
-                  style={form.type === t ? { borderColor: TYPE_COLORS[t], color: TYPE_COLORS[t] } : {}}
+                  style={form.type === t ? { borderColor: getTypeColor(t), color: getTypeColor(t) } : {}}
                   onClick={() => setForm(f => ({ ...f, type: t }))}>
-                  {TYPE_LABELS[t]}
+                  {getTypeLabel(t)}
                 </button>
               ))}
+            </div>
+            <div style={{ marginTop: '12px' }}>
+              <input
+                className={styles.input}
+                placeholder="Atau input custom tipe (misal: custom, lounge, dll)"
+                value={form.type}
+                onChange={e => setForm(f => ({ ...f, type: e.target.value.toLowerCase() }))}
+              />
             </div>
 
             {modal === 'edit' && (
@@ -370,16 +440,50 @@ export default function TablesPage() {
               </div>
             </div>
 
+            <label className={styles.label}>Format Nomor</label>
+            <div className={styles.typeGrid}>
+              <button type="button"
+                className={`${styles.typeBtn} ${gen.format === 'simple' ? styles.typeBtnActive : ''}`}
+                style={gen.format === 'simple' ? { borderColor: '#6366f1', color: '#6366f1' } : {}}
+                onClick={() => setGen(g => ({ ...g, format: 'simple' }))}>
+                Simple (A1, A2, A3)
+              </button>
+              <button type="button"
+                className={`${styles.typeBtn} ${gen.format === 'suffix' ? styles.typeBtnActive : ''}`}
+                style={gen.format === 'suffix' ? { borderColor: '#6366f1', color: '#6366f1' } : {}}
+                onClick={() => setGen(g => ({ ...g, format: 'suffix' }))}>
+                Suffix (A (1), A (2))
+              </button>
+            </div>
+
+            {gen.format === 'suffix' && (
+              <div>
+                <label className={styles.label}>Nomor Suffix Awal</label>
+                <input className={styles.input} type="number" min={1}
+                  value={gen.suffixStart}
+                  onChange={e => setGen(g => ({ ...g, suffixStart: parseInt(e.target.value) || 1 }))} />
+                <p className={styles.hint}>Nomor dalam tanda kurung dimulai dari sini</p>
+              </div>
+            )}
+
             <label className={styles.label}>Tipe</label>
             <div className={styles.typeGrid}>
               {Object.keys(TYPE_LABELS).map(t => (
                 <button key={t} type="button"
                   className={`${styles.typeBtn} ${gen.type === t ? styles.typeBtnActive : ''}`}
-                  style={gen.type === t ? { borderColor: TYPE_COLORS[t], color: TYPE_COLORS[t] } : {}}
+                  style={gen.type === t ? { borderColor: getTypeColor(t), color: getTypeColor(t) } : {}}
                   onClick={() => setGen(g => ({ ...g, type: t }))}>
-                  {TYPE_LABELS[t]}
+                  {getTypeLabel(t)}
                 </button>
               ))}
+            </div>
+            <div style={{ marginTop: '12px' }}>
+              <input
+                className={styles.input}
+                placeholder="Atau input custom tipe (misal: custom, lounge, dll)"
+                value={gen.type}
+                onChange={e => setGen(g => ({ ...g, type: e.target.value.toLowerCase() }))}
+              />
             </div>
 
             <label className={styles.label}>
@@ -400,7 +504,7 @@ export default function TablesPage() {
                 <div className={styles.previewChips}>
                   {generatedPreview.map(t => (
                     <span key={t.number} className={styles.previewChip}
-                      style={{ borderColor: TYPE_COLORS[gen.type], color: TYPE_COLORS[gen.type] }}>
+                      style={{ borderColor: getTypeColor(gen.type), color: getTypeColor(gen.type) }}>
                       {t.number}
                     </span>
                   ))}
