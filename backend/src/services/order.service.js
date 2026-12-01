@@ -2338,10 +2338,17 @@ class OrderService {
       
       // Apply category/item voucher discount to specific bills if applicable
       if (voucherInfo && (voucherInfo.scope_type === 'category' || voucherInfo.scope_type === 'item')) {
-        console.log('🎯 Applying category/item voucher discounts to specific bills...');
+        console.log('🎯 APPLYING CATEGORY/ITEM VOUCHER DISCOUNTS');
+        console.log('   voucherInfo:', {
+          code: voucherInfo.code,
+          scope_type: voucherInfo.scope_type,
+          categories: voucherInfo.categories ? voucherInfo.categories.length : 0,
+          products: voucherInfo.products ? voucherInfo.products.length : 0
+        });
         
         // Get the total discount from order
         const totalOrderDiscount = parseFloat(order.discount_total) || 0;
+        console.log(`   Total order discount: ${totalOrderDiscount}`);
         
         // Delete any existing order-level discount (from before split)
         console.log('🗑️ Removing order-level discount...');
@@ -2352,6 +2359,15 @@ class OrderService {
         );
         console.log(`🗑️ Deleted ${deleteResult.rowCount} order-level discounts`);
         
+        // Check if bills still have discounts in DB
+        const billDiscountsCheck = await pool.query(
+          `SELECT bill_id, SUM(amount) as total_discount FROM order_discounts 
+           WHERE order_id = $1 
+           GROUP BY bill_id`,
+          [order_id]
+        );
+        console.log(`📊 Bill discounts remaining in DB:`, billDiscountsCheck.rows);
+        
         // First pass: calculate total applicable amount across all bills
         let totalApplicableAmount = 0;
         const billApplicableData = [];
@@ -2359,7 +2375,7 @@ class OrderService {
         for (const bill of recalculatedBills) {
           // Get bill items
           const billItems = await OrderModel.getBillItems(bill.id);
-          console.log(`📋 Bill ${bill.bill_number} has ${billItems.length} items`);
+          console.log(`📋 Bill ${bill.bill_number}: subtotal=${bill.subtotal}, discount_total=${bill.discount_total}, has ${billItems.length} items`);
           
           // Check if any items are applicable for voucher and calculate applicable amount
           let billApplicableAmount = 0;
@@ -2367,12 +2383,20 @@ class OrderService {
           
           if (voucherInfo.scope_type === 'category') {
             billApplicableAmount = billItems
-              .filter(item => voucherInfo.categories && voucherInfo.categories.some(cat => cat.id === item.category_id))
+              .filter(item => {
+                const isApplicable = voucherInfo.categories && voucherInfo.categories.some(cat => cat.id === item.category_id);
+                console.log(`    - Item: ${item.product_name} (${item.category_name}): ${isApplicable ? '✅' : '❌'}`);
+                return isApplicable;
+              })
               .reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
             hasApplicableItems = billApplicableAmount > 0;
           } else if (voucherInfo.scope_type === 'item') {
             billApplicableAmount = billItems
-              .filter(item => voucherInfo.products && voucherInfo.products.some(prod => prod.id === item.product_id))
+              .filter(item => {
+                const isApplicable = voucherInfo.products && voucherInfo.products.some(prod => prod.id === item.product_id);
+                console.log(`    - Item: ${item.product_name}: ${isApplicable ? '✅' : '❌'}`);
+                return isApplicable;
+              })
               .reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
             hasApplicableItems = billApplicableAmount > 0;
           }
@@ -2442,7 +2466,11 @@ class OrderService {
                 ...data.bill,
                 ...updatedTotals
               };
-              console.log(`  ✅ Bill ${data.bill.bill_number} recalculated with discount:`, updatedTotals);
+              console.log(`  ✅ Bill ${data.bill.bill_number} recalculated:`, {
+                subtotal: updatedTotals.subtotal,
+                discount_total: updatedTotals.discount_total,
+                grand_total: updatedTotals.grand_total
+              });
               
               distributedTotal += billDiscount;
             }
@@ -2450,6 +2478,8 @@ class OrderService {
           
           console.log(`✅ Total discount distributed: ${distributedTotal}`);
         }
+      } else {
+        console.log('⚠️ NOT applying category/item logic. voucherInfo:', voucherInfo ? voucherInfo.scope_type : 'null');
       }
       
       // Mark order as split
