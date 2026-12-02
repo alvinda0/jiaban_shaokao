@@ -116,8 +116,7 @@ class OrderService {
     if (data.notes !== undefined) {
       // Get current order to check for voucher in notes
       const currentOrder = await OrderModel.findById(order_id);
-      const voucherMatch = currentOrder.notes?.match(/Voucher:\s*([A-Z0-9]+)/i);
-      
+      const voucherMatch = order.notes.match(/Voucher:\s*([A-Za-z0-9_-]+)/i);      
       if (voucherMatch) {
         const voucherCode = voucherMatch[1];
         console.log('🎫 Preserving voucher in notes:', voucherCode);
@@ -1884,15 +1883,22 @@ class OrderService {
         return sum + amount;
       }, 0);
     } else {
-      // No bill-specific discounts, use proportional discount from order
-      discount_total = parseFloat(bill.discount_total) || 0;
-      // Validate amount is finite
-      if (!Number.isFinite(discount_total)) {
-        console.warn(`⚠️ Warning: Invalid discount_total "${bill.discount_total}", treating as 0`);
-        discount_total = 0;
-      }
-      console.log('💰 Using proportional discount from order:', discount_total);
+  // Voucher kategori/item: hitung dari item di bill ini
+  const scopedDiscount = await this.getScopedVoucherDiscountForBill(order, billItems);
+
+  if (scopedDiscount !== null) {
+    discount_total = scopedDiscount;
+    console.log('💰 Scoped voucher discount for this bill:', discount_total);
+  } else {
+    // Bukan voucher kategori/item: pakai diskon tersimpan di bill
+    discount_total = parseFloat(bill.discount_total) || 0;
+    if (!Number.isFinite(discount_total)) {
+      console.warn(`⚠️ Warning: Invalid discount_total "${bill.discount_total}", treating as 0`);
+      discount_total = 0;
     }
+    console.log('💰 Using stored/proportional discount:', discount_total);
+  }
+}
     
     console.log('💰 Final bill discount_total:', discount_total);
 
@@ -2057,6 +2063,51 @@ class OrderService {
     return bills;
   }
 
+  // Diskon voucher kategori/item untuk 1 bill, dihitung dari item di bill itu.
+// Return null kalau bukan voucher kategori/item (supaya pakai logika lama).
+async getScopedVoucherDiscountForBill(order, billItems) {
+  const code = this.extractVoucherCode(order.notes);
+  if (!code || billItems.length === 0) return null;
+
+  const voucher = await VoucherModel.findByCode(code);
+  if (!voucher || !['category', 'item'].includes(voucher.scope_type)) return null;
+
+  const catIds = (voucher.categories || []).map(c => String(c.id ?? c.category_id ?? c));
+  const prodIds = (voucher.products || []).map(p => String(p.id ?? p.product_id ?? p));
+
+  const isApplicable = (it) =>
+    voucher.scope_type === 'category'
+      ? catIds.includes(String(it.category_id))
+      : prodIds.includes(String(it.product_id));
+
+  // Total diskon voucher di level order (sudah dihitung benar: 9600)
+  const orderDiscounts = await OrderModel.getOrderDiscounts(order.id);
+  const voucherAmount = orderDiscounts
+    .filter(d => !d.bill_id && d.name && d.name.toLowerCase().includes('voucher'))
+    .reduce((s, d) => s + (parseFloat(d.amount) || 0), 0);
+  if (voucherAmount <= 0) return null;
+
+  // Total nilai item applicable di seluruh order
+  const orderItems = await OrderModel.getOrderItems(order.id);
+  const totalApplicable = orderItems
+    .filter(it => it.status !== 'void' && !it.is_complimentary && isApplicable(it))
+    .reduce((s, it) => s + parseFloat(it.line_total || 0), 0);
+  if (totalApplicable <= 0) return 0;
+
+  // Nilai item applicable di bill ini
+  const billApplicable = billItems
+    .filter(isApplicable)
+    .reduce((s, it) => s + parseFloat(it.amount || 0), 0);
+
+  return Math.min(Math.round((voucherAmount * billApplicable) / totalApplicable), billApplicable);
+}
+
+ // Helper: ambil kode voucher dari notes order (konsisten dipakai di mana saja)
+  extractVoucherCode(notes) {
+    const m = notes?.match(/Voucher:\s*([A-Za-z0-9_-]+)/i);
+    return m ? m[1].toUpperCase() : null;
+  }
+
   // Split bill
   async splitBill(order_id, split_data, split_by) {
     const order = await OrderModel.findById(order_id);
@@ -2069,10 +2120,10 @@ class OrderService {
     }
 
     const client = await pool.connect();
-    
+
     try {
       await client.query('BEGIN');
-      
+
       console.log('💰 Starting split bill...');
       console.log('  Order:', order_id);
       console.log('  Split by:', split_by);
@@ -2087,89 +2138,87 @@ class OrderService {
         });
       }
 
-      // Check if order already has bills (re-split scenario)
+      // Re-split: hapus bill lama beserta item dan diskon split-nya
       const existingBills = await OrderModel.getOrderBills(order_id);
       if (existingBills.length > 0) {
         console.log(`🗑️  Deleting ${existingBills.length} existing bills for re-split...`);
-        
-        // Delete existing bill items first
+
         for (const bill of existingBills) {
           await client.query('DELETE FROM order_bill_items WHERE bill_id = $1', [bill.id]);
         }
-        
-        // Delete existing bills
+
+        // Hapus diskon split lama supaya tidak jadi yatim / terhitung dobel
+        await client.query(
+          `DELETE FROM order_discounts WHERE order_id = $1 AND applied_stage = 'split'`,
+          [order_id]
+        );
+
         await client.query('DELETE FROM order_bills WHERE order_id = $1', [order_id]);
         console.log('✅ Existing bills deleted');
       }
 
-      // Get tax rules for SC and PB1
+      // Tax rules
       const taxRules = await TaxModel.findByStore(order.store_id);
       const scRule = taxRules.find((t) => t.code === 'SC' && t.is_active);
       const pb1Rule = taxRules.find((t) => t.code === 'PB1' && t.is_active);
 
       const bills = [];
-      
-      // Get order discount ratio (if any)
-      // IMPORTANT: For category/item vouchers, discount only applies to applicable items
-      // Check if order has a category/item voucher applied
-      
+
+      // ---------- Baca voucher dari notes ----------
       let voucherInfo = null;
       let discountRatio = 0;
-      
-      // Parse voucher from order notes if any
-      if (order.notes && order.notes.includes('Voucher:')) {
-        const voucherMatch = order.notes.match(/Voucher:\s*([A-Z0-9_]+)/);
-        if (voucherMatch) {
-          const voucherCode = voucherMatch[1];
-          console.log('🎫 Found voucher in notes:', voucherCode);
-          
-          try {
-            voucherInfo = await VoucherModel.findByCode(voucherCode);
-            if (voucherInfo) {
-              console.log('📋 Voucher scope_type:', voucherInfo.scope_type);
-              console.log('📋 Voucher categories:', voucherInfo.categories);
-              console.log('📋 Voucher products:', voucherInfo.products);
-            }
-          } catch (err) {
-            console.warn('⚠️ Could not find voucher:', err.message);
-          }
+
+      const voucherCode = this.extractVoucherCode(order.notes);
+      if (voucherCode) {
+        console.log('🎫 Found voucher in notes:', voucherCode);
+
+        voucherInfo = await VoucherModel.findByCode(voucherCode);
+        if (!voucherInfo) {
+          // JANGAN diam-diam dianggap general, karena diskon akan dibagi rata ke semua bill
+          throw new Error(`Voucher ${voucherCode} tidak ditemukan`);
         }
+
+        console.log('📋 Voucher scope_type:', voucherInfo.scope_type);
+        console.log('📋 Voucher categories:', JSON.stringify(voucherInfo.categories));
+        console.log('📋 Voucher products:', JSON.stringify(voucherInfo.products));
       }
-      
-      // Only use discount ratio for GENERAL vouchers
-      // For category/item vouchers, discounts will be applied per-bill based on applicable items
-      if (!voucherInfo || voucherInfo.scope_type === 'general') {
+
+      const isScopedVoucher =
+        !!voucherInfo &&
+        (voucherInfo.scope_type === 'category' || voucherInfo.scope_type === 'item');
+
+      // Rasio diskon proporsional HANYA untuk voucher general (atau diskon manual tanpa voucher)
+      if (!isScopedVoucher) {
         const orderSubtotal = parseFloat(order.subtotal);
         const orderDiscount = parseFloat(order.discount_total);
         discountRatio = orderSubtotal > 0 ? orderDiscount / orderSubtotal : 0;
-        console.log(`💸 Using proportional discount ratio (general voucher): ${(discountRatio * 100).toFixed(2)}%`);
+        console.log(`💸 Using proportional discount ratio: ${(discountRatio * 100).toFixed(2)}%`);
       } else {
-        console.log(`💸 Category/Item voucher detected - discount will be applied per bill based on applicable items`);
+        console.log('💸 Category/Item voucher detected - discount applied per bill based on applicable items');
       }
-      
+
+      // ---------- Buat bill ----------
       for (let i = 0; i < split_data.length; i++) {
         const split = split_data[i];
-        
+
         let subtotal = 0;
         let items = [];
-        
+
         if (split_by === 'item') {
-          // Get items from split.items (sent by frontend) or split.item_ids (for API compatibility)
           const itemsData = split.items || [];
           console.log(`💳 Split ${i + 1} has ${itemsData.length} items:`, JSON.stringify(itemsData, null, 2));
           for (const itemData of itemsData) {
             const item = await OrderModel.getOrderItemById(itemData.order_detail_id || itemData.order_item_id);
             if (item && item.order_id === order_id) {
-              // Override qty and unit_price from frontend
               item.qty = parseInt(itemData.quantity) || 0;
               item.unit_price = parseFloat(itemData.unit_price) || 0;
               item.line_total = item.qty * item.unit_price;
               console.log(`   Item: ${item.product_name}, qty=${item.qty}, unit_price=${item.unit_price}, line_total=${item.line_total}`);
-              
+
               if (item.line_total === 0) {
                 console.warn(`⚠️ WARNING: Item has zero line_total! qty=${item.qty}, unit_price=${item.unit_price}`);
               }
-              
+
               subtotal += item.line_total;
               items.push(item);
             } else {
@@ -2177,82 +2226,57 @@ class OrderService {
             }
           }
         } else {
-          // Manual split by amount - reverse-calculate subtotal from grand total
-          // Frontend sends grand total (includes SC 5% + PB1 10%)
-          // grand_total = subtotal_after_discount * 1.155 (1.05 * 1.10)
-          // So: subtotal_after_discount = grand_total / 1.155
-          
+          // Split manual per nominal: hitung mundur subtotal dari grand total
+          // grand_total = subtotal_after_discount * 1.155 (SC 5% lalu PB1 10%)
           const grandTotal = parseFloat(split.amount) || 0;
-          console.log(`\n💰 AMOUNT-BASED SPLIT ${i + 1}:`);
-          console.log(`   Raw split.amount: "${split.amount}" (type: ${typeof split.amount})`);
-          console.log(`   Parsed grandTotal: ${grandTotal}`);
-          
+          console.log(`\n💰 AMOUNT-BASED SPLIT ${i + 1}: split.amount="${split.amount}" -> ${grandTotal}`);
+
           if (grandTotal === 0) {
-            console.error(`\n❌❌❌ CRITICAL: Split amount is 0! This will create a bill with 0 totals!`);
+            console.error('❌ CRITICAL: Split amount is 0! Bill akan dibuat dengan total 0');
             console.error(`   split object: ${JSON.stringify(split, null, 2)}`);
-            console.error(`   split_data array: ${JSON.stringify(split_data, null, 2)}`);
           }
-          
+
           const subtotalAfterDiscount = Math.round(grandTotal / 1.155);
-          console.log(`   Calculated subtotalAfterDiscount: ${grandTotal} / 1.155 = ${subtotalAfterDiscount}`);
-          
-          // Calculate subtotal BEFORE discount using discount ratio
+
           if (discountRatio > 0) {
-            // subtotal = subtotal_after_discount / (1 - discountRatio)
             subtotal = Math.round(subtotalAfterDiscount / (1 - discountRatio));
-            console.log(`   Has order discount (${(discountRatio*100).toFixed(1)}%):  ${subtotalAfterDiscount} / (1 - ${discountRatio}) = ${subtotal}`);
           } else {
             subtotal = subtotalAfterDiscount;
-            console.log(`   No order discount: subtotal = ${subtotal}`);
           }
-          
           console.log(`   Final calculated subtotal: ${subtotal}`);
         }
-        
+
         subtotal = Math.round(subtotal);
-        
-        // Apply discount proportionally to this bill
-        // BUT: For category/item vouchers, we'll apply discounts later (per-bill logic)
-        // So for now, only apply discount for GENERAL vouchers
+
+        // Diskon proporsional (hanya voucher general / diskon manual)
         let bill_discount = 0;
-        if (discountRatio > 0 && (!voucherInfo || voucherInfo.scope_type === 'general')) {
+        if (discountRatio > 0 && !isScopedVoucher) {
           bill_discount = Math.round(subtotal * discountRatio);
-          console.log(`  Bill ${i + 1}: subtotal=${subtotal}, discount=${bill_discount} (general voucher)`);
-        } else if (discountRatio > 0) {
-          console.log(`  Bill ${i + 1}: subtotal=${subtotal}, discount=0 (category/item voucher - will be applied later)`);
         }
-        
-        // Subtotal after discount
+        console.log(`  Bill ${i + 1}: subtotal=${subtotal}, discount=${bill_discount}`);
+
         const subtotal_after_discount = subtotal - bill_discount;
-        
-        // Calculate SC (if dine_in) - based on subtotal AFTER discount
+
+        // SC (dine_in saja)
         let service_charge_total = 0;
         if (scRule && order.order_type !== 'take_away') {
           service_charge_total = Math.round((subtotal_after_discount * scRule.rate) / 100);
         }
-        
-        // Calculate PB1 - based on (subtotal_after_discount + SC)
+
+        // PB1 dari (subtotal setelah diskon + SC)
         let tax_total = 0;
         if (pb1Rule) {
           const base_for_pb1 = subtotal_after_discount + service_charge_total;
           tax_total = Math.round((base_for_pb1 * pb1Rule.rate) / 100);
         }
-        
-        // Grand total
+
         const grand_total = subtotal_after_discount + service_charge_total + tax_total;
-        
-        // Generate bill number (integer for DB, string for display)
+
         const billNumberInt = i + 1;
         const billNumberDisplay = `${order.order_number}-B${billNumberInt}`;
-        
-        // Create bill
-        console.log(`🛒 Creating bill ${billNumberInt}:
-          subtotal=${subtotal}, 
-          bill_discount=${bill_discount}, 
-          service_charge_total=${service_charge_total}, 
-          tax_total=${tax_total}, 
-          grand_total=${grand_total}`);
-        
+
+        console.log(`🛒 Creating bill ${billNumberInt}: subtotal=${subtotal}, bill_discount=${bill_discount}, SC=${service_charge_total}, tax=${tax_total}, grand=${grand_total}`);
+
         const billResult = await client.query(
           `INSERT INTO order_bills 
            (order_id, bill_number, label, subtotal, discount_total, service_charge_total, 
@@ -2261,33 +2285,23 @@ class OrderService {
            RETURNING id`,
           [
             order_id,
-            billNumberInt, // Use integer here
+            billNumberInt,
             split.label || `Bill ${billNumberInt}`,
-            subtotal, // subtotal BEFORE discount
-            bill_discount, // discount applied to this bill
+            subtotal,
+            bill_discount,
             service_charge_total,
             tax_total,
-            0, // rounding
+            0,
             grand_total,
             order_id,
             split_by,
             'unpaid'
           ]
         );
-        
+
         const billId = billResult.rows[0].id;
-        
-        // For amount-based splits, we still need to save the split amount info
-        // so we can calculate promo discounts when paying
-        if (split_by === 'amount') {
-          // Store the calculated subtotal and totals as a reference
-          // We'll use a special marker item or store in bill metadata
-          // For now, create a placeholder entry that represents the split amount
-          console.log(`🔍 Amount-based split: saving reference amounts for bill ${billId}`);
-          console.log(`   subtotal=${subtotal}, subtotal_after_discount=${subtotal_after_discount}`);
-          console.log(`   SC=${service_charge_total}, Tax=${tax_total}, Grand=${grand_total}`);
-        } else if (split_by === 'item') {
-          // If split by item, assign items to this bill
+
+        if (split_by === 'item') {
           for (const item of items) {
             const itemAmount = item.qty * item.unit_price;
             console.log(`🔍 INSERT order_bill_items: bill_id=${billId}, order_item_id=${item.id}, qty=${item.qty}, amount=${itemAmount}`);
@@ -2298,152 +2312,118 @@ class OrderService {
             );
           }
         }
-        
+
         bills.push({
           id: billId,
-          bill_number: billNumberDisplay, // Return display format
+          bill_number: billNumberDisplay,
           subtotal,
           service_charge_total,
           tax_total,
           grand_total,
           items: split_by === 'item' ? items.length : 0
         });
-        
+
         console.log(`  ✅ Created bill ${billNumberDisplay}: Rp ${grand_total}`);
       }
-      
+
       await client.query('COMMIT');
       console.log('✅ Split bill completed!\n');
-      
-      // IMPORTANT: Recalculate totals for all created bills to ensure correct tax calculation
-      // The initial tax calculation during split may have rounding issues, 
-      // so we recalculate using the full recalculateBillTotals logic
+
+      // ---------- Hitung ulang total tiap bill ----------
       console.log('🔄 Recalculating bill totals for all created bills...');
       const recalculatedBills = [];
       for (const bill of bills) {
         try {
           const updatedTotals = await this.recalculateBillTotals(bill.id);
-          recalculatedBills.push({
-            ...bill,
-            ...updatedTotals
-          });
+          recalculatedBills.push({ ...bill, ...updatedTotals });
           console.log(`  ✅ Bill ${bill.bill_number} recalculated:`, updatedTotals);
         } catch (err) {
           console.error(`  ❌ Failed to recalculate bill ${bill.bill_number}:`, err.message);
-          // Don't fail the entire split if recalculation fails for one bill
-          // but log it for debugging
           recalculatedBills.push(bill);
         }
       }
-      
-      // Apply category/item voucher discount to specific bills if applicable
-      if (voucherInfo && (voucherInfo.scope_type === 'category' || voucherInfo.scope_type === 'item')) {
+
+      // ---------- Voucher kategori / item: diskon hanya ke bill yang punya item applicable ----------
+      if (isScopedVoucher) {
         console.log('🎯 APPLYING CATEGORY/ITEM VOUCHER DISCOUNTS');
-        console.log('   voucherInfo:', {
-          code: voucherInfo.code,
-          scope_type: voucherInfo.scope_type,
-          categories: voucherInfo.categories ? voucherInfo.categories.length : 0,
-          products: voucherInfo.products ? voucherInfo.products.length : 0
-        });
-        
-        // Get the total discount from order
+
+        // Normalisasi ID (aman untuk string/number/UUID, array object maupun array ID)
+        const catIds = (voucherInfo.categories || []).map(c => String(c.id ?? c.category_id ?? c));
+        const prodIds = (voucherInfo.products || []).map(p => String(p.id ?? p.product_id ?? p));
+        console.log('   Voucher category IDs:', catIds);
+        console.log('   Voucher product IDs:', prodIds);
+
         const totalOrderDiscount = parseFloat(order.discount_total) || 0;
         console.log(`   Total order discount: ${totalOrderDiscount}`);
-        
-        // Delete any existing order-level discount (from before split)
-        console.log('🗑️ Removing order-level discount...');
+
+        // Hapus diskon level order (sebelum split) supaya tidak dobel dengan diskon per bill
         const deleteResult = await pool.query(
           `DELETE FROM order_discounts 
-           WHERE order_id = $1 AND (applied_stage = 'order' OR applied_stage = 'payment')`,
+           WHERE order_id = $1 AND bill_id IS NULL AND (applied_stage = 'order' OR applied_stage = 'payment')`,
           [order_id]
         );
         console.log(`🗑️ Deleted ${deleteResult.rowCount} order-level discounts`);
-        
-        // Check if bills still have discounts in DB
-        const billDiscountsCheck = await pool.query(
-          `SELECT bill_id, SUM(amount) as total_discount FROM order_discounts 
-           WHERE order_id = $1 
-           GROUP BY bill_id`,
-          [order_id]
-        );
-        console.log(`📊 Bill discounts remaining in DB:`, billDiscountsCheck.rows);
-        
-        // First pass: calculate total applicable amount across all bills
+
+        // First pass: hitung amount applicable per bill
         let totalApplicableAmount = 0;
         const billApplicableData = [];
-        
+
         for (const bill of recalculatedBills) {
-          // Get bill items
           const billItems = await OrderModel.getBillItems(bill.id);
-          console.log(`📋 Bill ${bill.bill_number}: subtotal=${bill.subtotal}, discount_total=${bill.discount_total}, has ${billItems.length} items`);
-          
-          // Check if any items are applicable for voucher and calculate applicable amount
+          console.log(`📋 Bill ${bill.bill_number}: subtotal=${bill.subtotal}, has ${billItems.length} items`);
+
           let billApplicableAmount = 0;
-          let hasApplicableItems = false;
-          
+
           if (voucherInfo.scope_type === 'category') {
             billApplicableAmount = billItems
               .filter(item => {
-                const isApplicable = voucherInfo.categories && voucherInfo.categories.some(cat => cat.id === item.category_id);
-                console.log(`    - Item: ${item.product_name} (${item.category_name}): ${isApplicable ? '✅' : '❌'}`);
-                return isApplicable;
+                const ok = catIds.includes(String(item.category_id));
+                console.log(`    - Item: ${item.product_name} (category_id=${item.category_id}, ${item.category_name}): ${ok ? '✅' : '❌'}`);
+                return ok;
               })
               .reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
-            hasApplicableItems = billApplicableAmount > 0;
-          } else if (voucherInfo.scope_type === 'item') {
+          } else {
             billApplicableAmount = billItems
               .filter(item => {
-                const isApplicable = voucherInfo.products && voucherInfo.products.some(prod => prod.id === item.product_id);
-                console.log(`    - Item: ${item.product_name}: ${isApplicable ? '✅' : '❌'}`);
-                return isApplicable;
+                const ok = prodIds.includes(String(item.product_id));
+                console.log(`    - Item: ${item.product_name} (product_id=${item.product_id}): ${ok ? '✅' : '❌'}`);
+                return ok;
               })
               .reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
-            hasApplicableItems = billApplicableAmount > 0;
           }
-          
+
+          const hasApplicableItems = billApplicableAmount > 0;
           console.log(`  Bill ${bill.bill_number}: applicable_amount=${billApplicableAmount}, hasApplicableItems=${hasApplicableItems}`);
-          
-          billApplicableData.push({
-            bill: bill,
-            billItems: billItems,
-            applicableAmount: billApplicableAmount,
-            hasApplicableItems: hasApplicableItems
-          });
-          
+
+          billApplicableData.push({ bill, applicableAmount: billApplicableAmount, hasApplicableItems });
+
           if (hasApplicableItems) {
             totalApplicableAmount += billApplicableAmount;
           }
         }
-        
+
         console.log(`💰 Total applicable amount across all bills: ${totalApplicableAmount}`);
         console.log(`💰 Total discount to distribute: ${totalOrderDiscount}`);
-        
-        // Second pass: distribute discount proportionally to bills with applicable items
+
+        // Second pass: bagi diskon hanya ke bill eligible
         if (totalApplicableAmount > 0 && totalOrderDiscount > 0) {
+          const eligible = billApplicableData.filter(d => d.hasApplicableItems);
           let distributedTotal = 0;
-          
-          for (let i = 0; i < billApplicableData.length; i++) {
-            const data = billApplicableData[i];
-            
-            if (!data.hasApplicableItems) {
-              console.log(`  Bill ${data.bill.bill_number}: No applicable items, skipping discount`);
-              continue;
-            }
-            
-            // Calculate proportional discount for this bill
-            let billDiscount = 0;
-            if (i === billApplicableData.length - 1) {
-              // Last bill with applicable items: take remaining discount (handle rounding)
-              billDiscount = totalOrderDiscount - distributedTotal;
-            } else {
-              // Calculate proportional discount
-              billDiscount = Math.round((data.applicableAmount / totalApplicableAmount) * totalOrderDiscount);
-            }
-            
+
+          for (let idx = 0; idx < eligible.length; idx++) {
+            const data = eligible[idx];
+
+            // Bill eligible terakhir ambil sisa (menangani pembulatan)
+            let billDiscount = idx === eligible.length - 1
+              ? totalOrderDiscount - distributedTotal
+              : Math.round((data.applicableAmount / totalApplicableAmount) * totalOrderDiscount);
+
+            // Diskon tidak boleh melebihi nilai item applicable di bill itu
+            billDiscount = Math.min(billDiscount, data.applicableAmount);
+
             console.log(`  💰 Bill ${data.bill.bill_number}: applicable_amount=${data.applicableAmount}, discount=${billDiscount}`);
-            
+
             if (billDiscount > 0) {
-              // Add discount to this bill
               const discountResult = await OrderModel.addDiscount({
                 order_id,
                 order_item_id: null,
@@ -2457,40 +2437,46 @@ class OrderService {
                 applied_by: order.created_by,
                 bill_id: data.bill.id,
               });
-              
+
               console.log(`  ✅ Discount added to bill ${data.bill.bill_number}, ID: ${discountResult}`);
-              
-              // Recalculate bill totals again with the new discount
+
               const updatedTotals = await this.recalculateBillTotals(data.bill.id);
-              recalculatedBills[billApplicableData.findIndex(b => b.bill.id === data.bill.id)] = {
-                ...data.bill,
-                ...updatedTotals
-              };
+              const pos = recalculatedBills.findIndex(b => b.id === data.bill.id);
+              if (pos !== -1) {
+                recalculatedBills[pos] = { ...recalculatedBills[pos], ...updatedTotals };
+              }
+
               console.log(`  ✅ Bill ${data.bill.bill_number} recalculated:`, {
                 subtotal: updatedTotals.subtotal,
                 discount_total: updatedTotals.discount_total,
-                grand_total: updatedTotals.grand_total
+                grand_total: updatedTotals.grand_total,
               });
-              
+
               distributedTotal += billDiscount;
             }
           }
-          
+
           console.log(`✅ Total discount distributed: ${distributedTotal}`);
+        } else {
+          console.warn('⚠️ Tidak ada diskon yang dibagi. Cek category_id di getBillItems dan data voucher.categories');
         }
       } else {
-        console.log('⚠️ NOT applying category/item logic. voucherInfo:', voucherInfo ? voucherInfo.scope_type : 'null');
+        console.log('ℹ️ Bukan voucher kategori/item, pakai diskon proporsional (jika ada)');
       }
-      
-      // Mark order as split
+
+      // Tandai order sudah di-split
       await pool.query(
         'UPDATE orders SET is_split = TRUE WHERE id = $1',
         [order_id]
       );
-      
+
       return recalculatedBills;
     } catch (error) {
-      await client.query('ROLLBACK');
+      try {
+        await client.query('ROLLBACK');
+      } catch (_) {
+        // transaksi sudah di-commit, abaikan
+      }
       console.error('❌ Split bill failed:', error);
       throw error;
     } finally {
