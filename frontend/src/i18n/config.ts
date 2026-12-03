@@ -13,7 +13,7 @@ const resources = {
       table: 'Meja',
       
       // Category
-      all: 'Semua',
+      all: 'Semua (全部)',
       
       // Loading & Empty
       loadingMenu: 'Memuat menu...',
@@ -161,7 +161,7 @@ const resources = {
       table: '桌號',
       
       // Category
-      all: '全部',
+      all: 'Semua (全部)',
       
       // Loading & Empty
       loadingMenu: '載入菜單中...',
