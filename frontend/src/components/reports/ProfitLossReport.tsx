@@ -491,7 +491,7 @@ export default function ProfitLossReport({ storeId }: Props) {
 
             {plTab === 'products' && plData.product_breakdown.length > 0 && (
               <div className={styles.content}>
-                <h3>Rincian Produk</h3>
+                <h3>Rincian Produk {plData.period.date_from && plData.period.date_to && `(${plData.period.date_from} - ${plData.period.date_to})`}</h3>
                 <div className={styles.tableWrapper}>
                   <table className={styles.table}>
                     <thead>
@@ -530,7 +530,7 @@ export default function ProfitLossReport({ storeId }: Props) {
         {/* DAILY REVENUE TAB */}
         {mainTab === 'daily-revenue' && (
           <div className={styles.content}>
-            <h3>Pendapatan Harian</h3>
+            <h3>Pendapatan Harian {plData.period.date_from && plData.period.date_to && `(${plData.period.date_from} - ${plData.period.date_to})`}</h3>
             {drData.length > 0 ? (
               <div className={styles.tableWrapper}>
                 <table className={styles.table}>
@@ -571,7 +571,7 @@ export default function ProfitLossReport({ storeId }: Props) {
         {/* TOP PRODUCTS TAB */}
         {mainTab === 'top-products' && (
           <div className={styles.content}>
-            <h3>Menu Paling Laku</h3>
+            <h3>Menu Paling Laku {plData.period.date_from && plData.period.date_to && `(${plData.period.date_from} - ${plData.period.date_to})`}</h3>
             {tpData.length > 0 ? (
               <div className={styles.tableWrapper}>
                 <table className={styles.table}>
