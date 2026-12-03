@@ -57,6 +57,8 @@ export default function ProductsPage() {
   const [form, setForm] = useState<FormState>(defaultForm)
   const [confirmDelete, setConfirmDelete] = useState<Product | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState<string>('')
 
   const { data, isLoading } = useQuery({
     queryKey: ['products', storeId],
@@ -67,17 +69,24 @@ export default function ProductsPage() {
   const { data: categoriesData } = useQuery({
     queryKey: ['categories', storeId],
     queryFn: () => getCategories(storeId),
-    enabled: !!storeId && (modal === 'create' || modal === 'edit'),
+    enabled: !!storeId,
   })
 
   const products = data?.data ?? []
   const categories = categoriesData?.data ?? []
 
-  // Build category tree for dropdown
-  const categoryTree: Array<{ id: string; name: string; isChild: boolean }> = []
+  // Build category tree for dropdown - hanya parent categories
+  const parentCategories: Array<{ id: string; name: string }> = []
   
-  // Get parents first
+  // Get parents only
   const parents = categories.filter((c) => !c.parent_id).sort((a, b) => a.sort_order - b.sort_order)
+  
+  parents.forEach((parent) => {
+    parentCategories.push({ id: parent.id, name: parent.name })
+  })
+  
+  // Build category tree untuk modal - dengan sub categories
+  const categoryTree: Array<{ id: string; name: string; isChild: boolean }> = []
   
   parents.forEach((parent) => {
     // Add parent
@@ -93,8 +102,16 @@ export default function ProductsPage() {
     })
   })
 
+  // Filter products berdasarkan search dan kategori
+  const filteredProducts = products.filter((p) => {
+    const matchSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                       (p.sku && p.sku.toLowerCase().includes(searchQuery.toLowerCase()))
+    const matchCategory = selectedCategory === '' || p.category_id === selectedCategory
+    return matchSearch && matchCategory
+  })
+
   // Group by category
-  const grouped = products.reduce((acc, p) => {
+  const grouped = filteredProducts.reduce((acc, p) => {
     const cat = p.category_name || 'Uncategorized'
     if (!acc[cat]) acc[cat] = []
     acc[cat].push(p)
@@ -276,16 +293,69 @@ export default function ProductsPage() {
       <Toaster position="top-right" />
       
       <div className={styles.header}>
-        <div>
+        <div className={styles.headerLeft}>
           <h1 className={styles.title}>Produk</h1>
           <p className={styles.subtitle}>
-            {activeStore?.name} · {products.length} produk
+            {activeStore?.name} · {filteredProducts.length} dari {products.length} produk
           </p>
         </div>
-        <button className={styles.btnPrimary} onClick={openCreate}>
-          + Tambah Produk
-        </button>
+        
+        <div className={styles.headerRight}>
+          <div className={styles.searchBoxInline}>
+            <span className={styles.searchIcon}>🔍</span>
+            <input
+              type="text"
+              className={styles.searchInputInline}
+              placeholder="Cari nama produk atau SKU..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <button 
+                className={styles.clearBtn}
+                onClick={() => setSearchQuery('')}
+                title="Hapus pencarian">
+                ✕
+              </button>
+            )}
+          </div>
+          
+          <select
+            className={styles.filterSelect}
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+          >
+            <option value="">📂 Semua Kategori</option>
+            {parentCategories.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+          <button className={styles.btnPrimary} onClick={openCreate}>
+            + Tambah Produk
+          </button>
+        </div>
       </div>
+
+      {(searchQuery || selectedCategory) && (
+        <div className={styles.filterInfo}>
+          <span className={styles.filterActive}>
+            {searchQuery && `🔍 "${searchQuery}"`}
+            {searchQuery && selectedCategory && ' • '}
+            {selectedCategory && `📂 ${categoryTree.find(c => c.id === selectedCategory)?.name}`}
+          </span>
+          <button
+            className={styles.resetBtnInline}
+            onClick={() => {
+              setSearchQuery('')
+              setSelectedCategory('')
+            }}
+          >
+            ✕ Hapus Filter
+          </button>
+        </div>
+      )}
 
       {isLoading && <div className={styles.loading}>Loading...</div>}
 
@@ -361,6 +431,13 @@ export default function ProductsPage() {
         <div className={styles.empty}>
           <span>🍽️</span>
           <p>Belum ada produk. Klik "Tambah Produk" untuk membuat.</p>
+        </div>
+      )}
+
+      {filteredProducts.length === 0 && products.length > 0 && !isLoading && (
+        <div className={styles.empty}>
+          <span>🔍</span>
+          <p>Tidak ada produk yang sesuai dengan pencarian atau filter.</p>
         </div>
       )}
 

@@ -1,66 +1,128 @@
+/* Keyframe animations */
+@keyframes slideInFromRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideOutToRight {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Overlay */
 .overlay {
   position: fixed;
   inset: 0;
   background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 1rem;
-  z-index: 50;
+  z-index: 40;
+  animation: fadeIn 0.3s ease-out;
 }
 
+.overlayClosing {
+  animation: fadeOut 0.3s ease-out;
+}
+
+/* Modal with slide animation - full height on right side */
 .modal {
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 0;
   background-color: white;
-  border-radius: 0.5rem;
-  box-shadow: 0 20px 25px rgba(0, 0, 0, 0.15);
-  max-width: 56rem;
+  box-shadow: -4px 0 15px rgba(0, 0, 0, 0.1);
   width: 100%;
-  margin: 1rem;
-  max-height: 90vh;
+  max-width: 600px;
+  height: 100vh;
   overflow-y: auto;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  animation: slideInFromRight 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+.modalClosing {
+  animation: slideOutToRight 0.3s ease-out;
+}
+
+@media (max-width: 640px) {
+  .modal {
+    max-width: 100%;
+  }
+}
+
+/* Header */
 .header {
   background: linear-gradient(to right, #2563eb, #1e40af);
   padding: 1.5rem;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  position: sticky;
-  top: 0;
-  z-index: 10;
+  flex-shrink: 0;
+  border-radius: 0;
 }
 
-.headerContent h2 {
-  font-size: 1.25rem;
-  font-weight: bold;
-  color: white;
-  margin: 0;
-}
-
-.headerId {
-  color: #bfdbfe;
-  font-size: 0.875rem;
-  margin-top: 0.25rem;
-}
-
-.closeButton {
-  color: white;
-  background: none;
-  border: none;
-  padding: 0.5rem;
-  cursor: pointer;
-  font-size: 1.25rem;
-  transition: opacity 0.2s;
-}
-
-.closeButton:hover {
-  opacity: 0.8;
-}
-
+/* Content */
 .content {
   padding: 1.5rem;
-  space-y: 1.5rem;
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* Close button at top */
+.closeButtonTop {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  color: #374151;
+  background: white;
+  border: 1px solid #e5e7eb;
+  padding: 0.5rem;
+  cursor: pointer;
+  font-size: 1.5rem;
+  transition: all 0.2s;
+  border-radius: 0.375rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  z-index: 10;
+  line-height: 1;
+}
+
+.closeButtonTop:hover {
+  background-color: #f3f4f6;
+  border-color: #d1d5db;
 }
 
 .section {
@@ -71,13 +133,21 @@
   font-weight: 600;
   color: #111827;
   margin-bottom: 0.75rem;
+  font-size: 1.125rem;
 }
 
+/* Grid layout */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(2, 1fr);
   gap: 1rem;
   margin-bottom: 1.5rem;
+}
+
+@media (max-width: 768px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .gridItem {
@@ -91,18 +161,22 @@
   color: #6b7280;
   text-transform: uppercase;
   margin-bottom: 0.25rem;
+  letter-spacing: 0.05em;
 }
 
 .gridValue {
   color: #111827;
   font-weight: 500;
+  word-break: break-all;
 }
 
+/* Info boxes */
 .infoBox {
   background-color: #f3f4f6;
   border: 1px solid #e5e7eb;
   border-radius: 0.5rem;
   padding: 1rem;
+  margin-bottom: 1.5rem;
 }
 
 .infoBadge {
@@ -129,43 +203,70 @@
   color: #991b1b;
 }
 
+.badgeOrange {
+  background-color: #fed7aa;
+  color: #92400e;
+}
+
+/* Change items */
 .changeItem {
-  padding: 0.75rem;
+  padding: 1rem;
   border-radius: 0.375rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 1rem;
+  border-left: 4px solid;
 }
 
 .changeItemAdded {
   background-color: #f0fdf4;
-  border-left: 4px solid #22c55e;
+  border-left-color: #22c55e;
 }
 
 .changeItemModified {
   background-color: #eff6ff;
-  border-left: 4px solid #3b82f6;
+  border-left-color: #3b82f6;
 }
 
 .changeItemRemoved {
   background-color: #fef2f2;
-  border-left: 4px solid #ef4444;
+  border-left-color: #ef4444;
 }
 
 .changeHeader {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.75rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
 }
 
 .changeIcon {
   font-size: 1.125rem;
   flex-shrink: 0;
+  margin-top: 0;
 }
 
 .changeTitle {
   font-weight: 600;
   color: #111827;
-  margin-bottom: 0.5rem;
+  margin: 0;
+}
+
+.changeContent {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  padding-left: 2rem;
+}
+
+@media (max-width: 768px) {
+  .changeContent {
+    grid-template-columns: 1fr;
+    padding-left: 0;
+  }
+}
+
+.changeValueWrapper {
+  display: flex;
+  flex-direction: column;
 }
 
 .changeValues {
@@ -176,15 +277,39 @@
 }
 
 .changeValueLabel {
-  color: #6b7280;
+  color: #374151;
+  font-weight: 600;
+  font-size: 0.875rem;
+  margin-bottom: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .changeValueContent {
   font-family: 'Courier New', monospace;
   color: #111827;
   word-break: break-all;
+  margin: 0;
+  font-size: 0.875rem;
 }
 
+.changeValueJson {
+  background-color: #f3f4f6;
+  padding: 0.75rem;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  margin: 0;
+  overflow: auto;
+  max-height: 200px;
+  font-family: 'Courier New', monospace;
+  color: #111827;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.5;
+  border: 1px solid #e5e7eb;
+}
+
+/* Code blocks */
 .codeBlock {
   background-color: #1f2937;
   color: #f3f4f6;
@@ -194,8 +319,10 @@
   font-family: 'Courier New', monospace;
   font-size: 0.8rem;
   line-height: 1.5;
+  margin-bottom: 1.5rem;
 }
 
+/* Error box */
 .errorBox {
   background-color: #fef2f2;
   border-left: 4px solid #ef4444;
@@ -213,27 +340,4 @@
 .errorMessage {
   color: #7f1d1d;
   font-size: 0.875rem;
-}
-
-.footer {
-  background-color: #f9fafb;
-  padding: 1rem 1.5rem;
-  border-top: 1px solid #e5e7eb;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.closeFooterButton {
-  padding: 0.5rem 1rem;
-  background-color: #e5e7eb;
-  color: #374151;
-  border: none;
-  border-radius: 0.375rem;
-  cursor: pointer;
-  font-weight: 500;
-  transition: background-color 0.2s;
-}
-
-.closeFooterButton:hover {
-  background-color: #d1d5db;
 }
