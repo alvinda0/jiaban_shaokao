@@ -35,6 +35,7 @@ export default function Orders() {
   } = useOrderStore();
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
@@ -191,6 +192,9 @@ export default function Orders() {
       };
       if (statusFilter !== 'all') {
         filters.status = statusFilter;
+      }
+      if (searchQuery.trim()) {
+        filters.search = searchQuery.trim();
       }
 
       const response = await orderService.getOrdersAdmin(currentStoreId, filters);
@@ -708,7 +712,7 @@ export default function Orders() {
     setCurrentPage(1); // Reset to page 1 on filter change
     loadOrders();
     loadVouchers(); // Load vouchers
-  }, [currentStoreId, statusFilter, pageSize]);
+  }, [currentStoreId, statusFilter, searchQuery, pageSize]);
 
   // Load orders on page change
   useEffect(() => {
@@ -716,6 +720,13 @@ export default function Orders() {
       loadOrders(currentPage);
     }
   }, [currentPage]);
+
+  // Handle reset filters
+  const handleResetFilters = () => {
+    setStatusFilter('all');
+    setSearchQuery('');
+    setCurrentPage(1);
+  };
 
   // Filter orders by status (exclude merged orders from display)
   const filteredOrders = statusFilter === 'all' 
@@ -739,14 +750,27 @@ export default function Orders() {
               >
                 <option value="all">Semua Pesanan</option>
                 <option value="open">Pending</option>
+                <option value="processing">Processing</option>
                 <option value="paid">Selesai</option>
                 <option value="void">Batal</option>
               </select>
+              
+              {/* Search Input */}
+              <input
+                type="text"
+                placeholder="🔍 Cari no. pesanan, pelanggan, atau meja..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={styles.searchInput}
+              />
             </div>
             <div className={styles.filterRight}>
               {/* WebSocket status hidden */}
               <button onClick={() => setShowSalesReportModal(true)} className={styles.btnReport}>
                 📊 Laporan Penjualan
+              </button>
+              <button onClick={handleResetFilters} className={styles.btnReset}>
+                ↻ Reset Filter
               </button>
               <button onClick={() => loadOrders()} className={styles.btnRefresh}>
                 <RefreshCw size={16} />

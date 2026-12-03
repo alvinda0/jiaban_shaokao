@@ -772,3 +772,99 @@
   border-color: #DC2626;
   color: white;
 }
+
+
+/* Filters Section */
+.filters {
+  margin-bottom: 24px;
+}
+
+.filterTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.filterLeft {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex: 1;
+  min-width: 300px;
+}
+
+.filterLabel {
+  color: #737373;
+  flex-shrink: 0;
+}
+
+.select {
+  padding: 10px 12px;
+  background: white;
+  border: 1px solid #000;
+  border-radius: 8px;
+  color: #000;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.select:focus {
+  outline: none;
+  border-color: #EF4444;
+}
+
+.searchInput {
+  flex: 1;
+  padding: 10px 12px 10px 36px;
+  background: white;
+  border: 1px solid #000;
+  border-radius: 8px;
+  color: #000;
+  font-size: 14px;
+  position: relative;
+}
+
+.searchInput:focus {
+  outline: none;
+  border-color: #EF4444;
+}
+
+.searchInput::placeholder {
+  color: #999;
+}
+
+.filterRight {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btnReport,
+.btnRefresh,
+.btnReset {
+  padding: 10px 16px;
+  background: white;
+  color: #000;
+  border: 1px solid #000;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s;
+}
+
+.btnReport:hover,
+.btnRefresh:hover,
+.btnReset:hover {
+  background: #f5f5f5;
+  border-color: #EF4444;
+  color: #EF4444;
+}
