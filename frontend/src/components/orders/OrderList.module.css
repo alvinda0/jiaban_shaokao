@@ -5,6 +5,28 @@
   border-radius: 8px;
   overflow: auto;
   max-height: calc(100vh - 250px);
+  scroll-behavior: smooth;
+  padding-bottom: 12px;
+}
+
+/* Scrollbar Styling */
+.tableContainer::-webkit-scrollbar {
+  width: 10px;
+  height: 12px;
+}
+
+.tableContainer::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 10px;
+}
+
+.tableContainer::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 10px;
+}
+
+.tableContainer::-webkit-scrollbar-thumb:hover {
+  background: #555;
 }
 
 /* Table Wrapper - Scrollable part */

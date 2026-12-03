@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -74,6 +74,10 @@ export default function OrderPage() {
   
   // Current order ID (if exists)
   const [currentOrderId, setCurrentOrderId] = useState<string | null>(null)
+  
+  // Drag scroll
+  const cartItemsRef = useRef<HTMLDivElement>(null)
+  const dragStateRef = useRef({ isDragging: false, startX: 0, scrollLeft: 0 })
   
   const tableCode = searchParams.get('table')
   const storeId = searchParams.get('store_id')
@@ -1048,7 +1052,47 @@ export default function OrderPage() {
 
                   {/* Cart Items */}
                   <h3 className={styles.sectionTitle}>{t('orderItems')}</h3>
-                  <div className={styles.cartItems}>
+                  
+                  {/* Drag Scroll Hint */}
+                  <div style={{ fontSize: '12px', color: '#999', marginBottom: '8px', textAlign: 'center' }}>
+                    👆 Geser ke kanan/kiri untuk melihat lebih banyak
+                  </div>
+                  
+                  <div 
+                    ref={cartItemsRef}
+                    className={styles.cartItems}
+                    onMouseDown={(e) => {
+                      dragStateRef.current.isDragging = true
+                      dragStateRef.current.startX = e.pageX
+                      dragStateRef.current.scrollLeft = cartItemsRef.current?.scrollLeft || 0
+                      if (cartItemsRef.current) cartItemsRef.current.style.cursor = 'grabbing'
+                    }}
+                    onMouseLeave={() => {
+                      dragStateRef.current.isDragging = false
+                      if (cartItemsRef.current) cartItemsRef.current.style.cursor = 'grab'
+                    }}
+                    onMouseUp={() => {
+                      dragStateRef.current.isDragging = false
+                      if (cartItemsRef.current) cartItemsRef.current.style.cursor = 'grab'
+                    }}
+                    onMouseMove={(e) => {
+                      if (!dragStateRef.current.isDragging) return
+                      e.preventDefault()
+                      
+                      const walk = (e.pageX - dragStateRef.current.startX) * 1
+                      if (cartItemsRef.current) {
+                        cartItemsRef.current.scrollLeft = dragStateRef.current.scrollLeft - walk
+                      }
+                    }}
+                    style={{
+                      display: 'flex',
+                      gap: '12px',
+                      overflowX: 'auto',
+                      paddingBottom: '8px',
+                      cursor: 'grab',
+                      userSelect: 'none'
+                    }}
+                  >
                     {cart.map((item) => {
                       const variantTotal = item.variants?.reduce((sum, v) => sum + (parseFloat(v.price_adjustment as any) || 0), 0) || 0
                       const itemPrice = parseFloat(item.product.price as any) + variantTotal
