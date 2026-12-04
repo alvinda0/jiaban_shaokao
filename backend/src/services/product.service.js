@@ -39,9 +39,9 @@ class ProductService {
     return products;
   }
 
-  static async getPublicMenuPaginated(store_id, page = 1, limit = 500) {
-    // Get paginated public products (active and available only)
-    const result = await ProductModel.getPublicMenuPaginated(store_id, page, limit);
+  static async getPublicMenuPaginated(store_id, page = 1, limit = 200, filters = {}) {
+    // Get paginated public products (active and available only) with filters
+    const result = await ProductModel.getPublicMenuPaginated(store_id, page, limit, filters);
     const products = result.rows;
     const total = result.total;
 

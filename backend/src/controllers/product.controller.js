@@ -33,7 +33,7 @@ const getByStore = async (req, res) => {
 
 const getPublicMenu = async (req, res) => {
   try {
-    const { store_id, page, limit } = req.query;
+    const { store_id, page, limit, search } = req.query;
 
     if (!store_id) {
       return error(res, 'store_id is required', 400);
@@ -48,7 +48,12 @@ const getPublicMenu = async (req, res) => {
     if (pageNum < 1) pageNum = 1;
     if (!allowedLimits.includes(limitNum)) limitNum = 200;
 
-    const result = await ProductService.getPublicMenuPaginated(store_id, pageNum, limitNum);
+    // Build filters
+    const filters = {
+      search: search || null,
+    };
+
+    const result = await ProductService.getPublicMenuPaginated(store_id, pageNum, limitNum, filters);
     return success(res, result.data, 'Products retrieved successfully', 200, result.pagination);
   } catch (err) {
     console.error('Public menu error:', err);

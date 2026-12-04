@@ -80,13 +80,28 @@ class ProductModel {
   }
 
   // Get public menu with pagination
-  static async getPublicMenuPaginated(store_id, page = 1, limit = 500) {
+  static async getPublicMenuPaginated(store_id, page = 1, limit = 200, filters = {}) {
     const offset = (page - 1) * limit;
+    const { search } = filters;
+
+    // Build WHERE clause dynamically
+    let whereConditions = ['p.store_id = $1', 'p.is_active = true', 'p.is_available = true'];
+    let params = [store_id];
+    let paramIndex = 2;
+
+    // Add search filter
+    if (search && search.trim()) {
+      whereConditions.push(`(LOWER(p.name) LIKE LOWER($${paramIndex}) OR LOWER(p.description) LIKE LOWER($${paramIndex}))`);
+      params.push(`%${search.trim()}%`);
+      paramIndex++;
+    }
+
+    const whereClause = whereConditions.join(' AND ');
 
     // Get total count
     const countResult = await pool.query(
-      `SELECT COUNT(*) as count FROM products WHERE store_id = $1 AND is_active = true AND is_available = true`,
-      [store_id]
+      `SELECT COUNT(*) as count FROM products p WHERE ${whereClause}`,
+      params
     );
     const total = parseInt(countResult.rows[0].count);
 
@@ -95,10 +110,10 @@ class ProductModel {
       `SELECT p.*, c.name as category_name 
        FROM products p 
        LEFT JOIN categories c ON p.category_id = c.id 
-       WHERE p.store_id = $1 AND p.is_active = true AND p.is_available = true
+       WHERE ${whereClause}
        ORDER BY c.name, p.sort_order, p.name
-       LIMIT $2 OFFSET $3`,
-      [store_id, limit, offset]
+       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`,
+      [...params, limit, offset]
     );
     
     return {
