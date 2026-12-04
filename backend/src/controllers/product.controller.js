@@ -42,11 +42,11 @@ const getPublicMenu = async (req, res) => {
     // Allowed pagination sizes
     const allowedLimits = [10, 25, 50, 100, 200, 500];
     let pageNum = parseInt(page) || 1;
-    let limitNum = parseInt(limit) || 500;
+    let limitNum = parseInt(limit) || 200;
 
     // Validate pagination parameters
     if (pageNum < 1) pageNum = 1;
-    if (!allowedLimits.includes(limitNum)) limitNum = 500;
+    if (!allowedLimits.includes(limitNum)) limitNum = 200;
 
     const result = await ProductService.getPublicMenuPaginated(store_id, pageNum, limitNum);
     return success(res, result.data, 'Products retrieved successfully', 200, result.pagination);
