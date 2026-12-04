@@ -15,17 +15,96 @@ class ProductModel {
     return result.rows.length > 0;
   }
 
-  // Get all products by store
-  static async findByStore(store_id) {
+  // Get all products by store with pagination and filters
+  static async findByStore(store_id, page = 1, limit = 10, filters = {}) {
+    const offset = (page - 1) * limit;
+    const { search, category_id } = filters;
+
+    // Build WHERE clause dynamically
+    let whereConditions = ['p.store_id = $1'];
+    let params = [store_id];
+    let paramIndex = 2;
+
+    // Add search filter
+    if (search && search.trim()) {
+      whereConditions.push(`(LOWER(p.name) LIKE LOWER($${paramIndex}) OR LOWER(p.description) LIKE LOWER($${paramIndex}))`);
+      params.push(`%${search.trim()}%`);
+      paramIndex++;
+    }
+
+    // Add category filter
+    if (category_id) {
+      whereConditions.push(`p.category_id = $${paramIndex}`);
+      params.push(category_id);
+      paramIndex++;
+    }
+
+    const whereClause = whereConditions.join(' AND ');
+
+    // Get total count
+    const countResult = await pool.query(
+      `SELECT COUNT(*) as count FROM products p WHERE ${whereClause}`,
+      params
+    );
+    const total = parseInt(countResult.rows[0].count);
+
+    // Get paginated products
     const result = await pool.query(
       `SELECT p.*, c.name as category_name 
        FROM products p 
        LEFT JOIN categories c ON p.category_id = c.id 
-       WHERE p.store_id = $1 
+       WHERE ${whereClause}
+       ORDER BY c.name, p.sort_order, p.name
+       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`,
+      [...params, limit, offset]
+    );
+    
+    return {
+      rows: result.rows,
+      total: total,
+    };
+  }
+
+  // Get public menu (active and available products for public display)
+  static async getPublicMenu(store_id) {
+    const result = await pool.query(
+      `SELECT p.*, c.name as category_name 
+       FROM products p 
+       LEFT JOIN categories c ON p.category_id = c.id 
+       WHERE p.store_id = $1 AND p.is_active = true AND p.is_available = true
        ORDER BY c.name, p.sort_order, p.name`,
       [store_id]
     );
+    
     return result.rows;
+  }
+
+  // Get public menu with pagination
+  static async getPublicMenuPaginated(store_id, page = 1, limit = 500) {
+    const offset = (page - 1) * limit;
+
+    // Get total count
+    const countResult = await pool.query(
+      `SELECT COUNT(*) as count FROM products WHERE store_id = $1 AND is_active = true AND is_available = true`,
+      [store_id]
+    );
+    const total = parseInt(countResult.rows[0].count);
+
+    // Get paginated products
+    const result = await pool.query(
+      `SELECT p.*, c.name as category_name 
+       FROM products p 
+       LEFT JOIN categories c ON p.category_id = c.id 
+       WHERE p.store_id = $1 AND p.is_active = true AND p.is_available = true
+       ORDER BY c.name, p.sort_order, p.name
+       LIMIT $2 OFFSET $3`,
+      [store_id, limit, offset]
+    );
+    
+    return {
+      rows: result.rows,
+      total: total,
+    };
   }
 
   // Get products by category

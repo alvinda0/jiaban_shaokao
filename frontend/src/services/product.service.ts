@@ -47,8 +47,9 @@ export const getPublicProducts = async (storeId: string, search?: string) => {
   return res.data
 }
 
-export const getProducts = async (storeId: string) => {
-  const res = await api.get<ApiResponse<Product[]>>(base(storeId))
+export const getProducts = async (storeId: string, params?: string) => {
+  const url = params ? `${base(storeId)}?${params}` : base(storeId)
+  const res = await api.get<ApiResponse<Product[]>>(url)
   return res.data
 }
 

@@ -211,7 +211,10 @@ export default function OrderPage() {
   const { data: productsData, isLoading } = useQuery({
     queryKey: ['products', storeId],
     queryFn: async () => {
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/products?store_id=${storeId}`)
+      const params = new URLSearchParams()
+      params.append('page', '1')
+      params.append('limit', '500')
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/products?store_id=${storeId}&${params.toString()}`)
       return res.data
     },
     enabled: !!storeId,
