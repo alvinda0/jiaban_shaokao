@@ -33,7 +33,7 @@ const getByStore = async (req, res) => {
 
 const getPublicMenu = async (req, res) => {
   try {
-    const { store_id, page, limit, search } = req.query;
+    const { store_id, page, limit, search, category_id } = req.query;
 
     if (!store_id) {
       return error(res, 'store_id is required', 400);
@@ -51,6 +51,7 @@ const getPublicMenu = async (req, res) => {
     // Build filters
     const filters = {
       search: search || null,
+      category_id: category_id || null,
     };
 
     const result = await ProductService.getPublicMenuPaginated(store_id, pageNum, limitNum, filters);

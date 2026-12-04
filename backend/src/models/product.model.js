@@ -82,7 +82,7 @@ class ProductModel {
   // Get public menu with pagination
   static async getPublicMenuPaginated(store_id, page = 1, limit = 200, filters = {}) {
     const offset = (page - 1) * limit;
-    const { search } = filters;
+    const { search, category_id } = filters;
 
     // Build WHERE clause dynamically
     let whereConditions = ['p.store_id = $1', 'p.is_active = true', 'p.is_available = true'];
@@ -93,6 +93,13 @@ class ProductModel {
     if (search && search.trim()) {
       whereConditions.push(`(LOWER(p.name) LIKE LOWER($${paramIndex}) OR LOWER(p.description) LIKE LOWER($${paramIndex}))`);
       params.push(`%${search.trim()}%`);
+      paramIndex++;
+    }
+
+    // Add category filter
+    if (category_id) {
+      whereConditions.push(`p.category_id = $${paramIndex}`);
+      params.push(category_id);
       paramIndex++;
     }
 
