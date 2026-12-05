@@ -2,9 +2,36 @@ const ProductModel = require('../models/product.model');
 const VariantModel = require('../models/variant.model');
 
 class ProductService {
-  static async getProductsByStore(store_id) {
-    const products = await ProductModel.findByStore(store_id);
+  static async getProductsByStore(store_id, page = 1, limit = 10, filters = {}) {
+    // Get paginated products with filters
+    const result = await ProductModel.findByStore(store_id, page, limit, filters);
+    const products = result.rows;
+    const total = result.total;
+
+    // Get variants for each product
+    for (let product of products) {
+      product.variants = await VariantModel.getProductVariants(product.id);
+    }
+
+    // Calculate pagination metadata
+    const totalPages = Math.ceil(total / limit);
+    const pagination = {
+      page,
+      limit,
+      total,
+      totalPages,
+    };
+
+    return {
+      data: products,
+      pagination,
+    };
+  }
+
+  static async getPublicMenu(store_id) {
+    const products = await ProductModel.getPublicMenu(store_id);
     
+    // Add variants to each product
     for (let product of products) {
       product.variants = await VariantModel.getProductVariants(product.id);
     }
@@ -12,17 +39,30 @@ class ProductService {
     return products;
   }
 
-  static async getPublicMenu(store_id) {
-    const products = await ProductModel.findByStore(store_id);
-    
-    // Filter for active and available products (PostgreSQL uses true/false, not 1/0)
-    const activeProducts = products.filter(p => p.is_active && p.is_available);
-    
-    for (let product of activeProducts) {
+  static async getPublicMenuPaginated(store_id, page = 1, limit = 200, filters = {}) {
+    // Get paginated public products (active and available only) with filters
+    const result = await ProductModel.getPublicMenuPaginated(store_id, page, limit, filters);
+    const products = result.rows;
+    const total = result.total;
+
+    // Get variants for each product
+    for (let product of products) {
       product.variants = await VariantModel.getProductVariants(product.id);
     }
-    
-    return activeProducts;
+
+    // Calculate pagination metadata
+    const totalPages = Math.ceil(total / limit);
+    const pagination = {
+      page,
+      limit,
+      total,
+      totalPages,
+    };
+
+    return {
+      data: products,
+      pagination,
+    };
   }
 
   static async getLowStockProducts(store_id) {

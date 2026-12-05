@@ -5,9 +5,16 @@ class OrderModel {
   
   // Get all orders by store with filters and pagination
   static async findByStore(store_id, filters = {}) {
+    // Build base query and count query with consistent joins
+    const baseFromClause = `
+      FROM orders o
+      LEFT JOIN tables t ON o.table_id = t.id
+      LEFT JOIN users u ON o.created_by = u.id
+    `;
+    
     let countQuery = `
       SELECT COUNT(*) as total
-      FROM orders o
+      ${baseFromClause}
       WHERE o.store_id = $1
     `;
     
@@ -30,9 +37,7 @@ class OrderModel {
                    AND oi.merged_from_order_number != ''
                )
              ) as has_merged_items
-      FROM orders o
-      LEFT JOIN tables t ON o.table_id = t.id
-      LEFT JOIN users u ON o.created_by = u.id
+      ${baseFromClause}
       WHERE o.store_id = $1
     `;
     
@@ -98,6 +103,16 @@ class OrderModel {
       params.push(filters.date_to);
       countParams.push(filters.date_to);
       paramIndex++;
+    }
+    
+    // Search filter - search in order_number, customer_name, table_number
+    if (filters.search) {
+      const searchTerm = `%${filters.search}%`;
+      query += ` AND (o.order_number ILIKE $${paramIndex} OR o.customer_name ILIKE $${paramIndex + 1} OR COALESCE(CAST(t.number AS TEXT), '') ILIKE $${paramIndex + 2})`;
+      countQuery += ` AND (o.order_number ILIKE $${paramIndex} OR o.customer_name ILIKE $${paramIndex + 1} OR COALESCE(CAST(t.number AS TEXT), '') ILIKE $${paramIndex + 2})`;
+      params.push(searchTerm, searchTerm, searchTerm);
+      countParams.push(searchTerm, searchTerm, searchTerm);
+      paramIndex += 3;
     }
     
     // Order by status priority (pending, processing, paid, void) then by opened_at DESC

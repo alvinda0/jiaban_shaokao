@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import type { Order } from '@/types/order';
 import { PaymentModal } from './PaymentModal';
 import styles from './OrderList.module.css';
@@ -55,6 +55,8 @@ export const OrderList = ({
   onPageSizeChange
 }: OrderListProps) => {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const tableContainerRef = useRef<HTMLDivElement>(null);
+  const dragStateRef = useRef({ isDragging: false, startX: 0, scrollLeft: 0 });
   const [paymentOrderId, setPaymentOrderId] = useState<string | null>(null);
   const [paymentOrderData, setPaymentOrderData] = useState<{
     total: number;
@@ -239,7 +241,40 @@ export const OrderList = ({
   }
 
   return (
-    <div className={styles.tableContainer}>
+    <div 
+      ref={tableContainerRef}
+      className={styles.tableContainer}
+      onMouseDown={(e) => {
+        dragStateRef.current.isDragging = true;
+        dragStateRef.current.startX = e.pageX;
+        dragStateRef.current.scrollLeft = tableContainerRef.current?.scrollLeft || 0;
+        if (tableContainerRef.current) {
+          tableContainerRef.current.style.cursor = 'grabbing';
+          tableContainerRef.current.style.userSelect = 'none';
+        }
+      }}
+      onMouseLeave={() => {
+        dragStateRef.current.isDragging = false;
+        if (tableContainerRef.current) {
+          tableContainerRef.current.style.cursor = 'grab';
+        }
+      }}
+      onMouseUp={() => {
+        dragStateRef.current.isDragging = false;
+        if (tableContainerRef.current) {
+          tableContainerRef.current.style.cursor = 'grab';
+        }
+      }}
+      onMouseMove={(e) => {
+        if (!dragStateRef.current.isDragging) return;
+        
+        const walk = (e.pageX - dragStateRef.current.startX) * 1;
+        if (tableContainerRef.current) {
+          tableContainerRef.current.scrollLeft = dragStateRef.current.scrollLeft - walk;
+        }
+      }}
+      style={{ cursor: 'grab', overflowX: 'auto', userSelect: 'none' }}
+    >
       <table className={styles.table}>
         <thead>
           <tr>

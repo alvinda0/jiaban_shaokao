@@ -5,9 +5,26 @@ const supabase = require('../config/supabase');
 const getByStore = async (req, res) => {
   try {
     const store_id = req.params.storeId;
-    const products = await ProductService.getProductsByStore(store_id);
+    const { page, limit, search, category_id } = req.query;
 
-    return success(res, products, 'Products retrieved');
+    // Allowed pagination sizes
+    const allowedLimits = [10, 25, 50, 100, 200, 500];
+    let pageNum = parseInt(page) || 1;
+    let limitNum = parseInt(limit) || 10;
+
+    // Validate pagination parameters
+    if (pageNum < 1) pageNum = 1;
+    if (!allowedLimits.includes(limitNum)) limitNum = 10;
+
+    // Build filters
+    const filters = {
+      search: search || null,
+      category_id: category_id || null,
+    };
+
+    const result = await ProductService.getProductsByStore(store_id, pageNum, limitNum, filters);
+
+    return success(res, result.data, 'Products retrieved', 200, result.pagination);
   } catch (err) {
     console.error(err);
     return error(res, 'Internal Server Error', 500);
@@ -16,14 +33,29 @@ const getByStore = async (req, res) => {
 
 const getPublicMenu = async (req, res) => {
   try {
-    const { store_id } = req.query;
+    const { store_id, page, limit, search, category_id } = req.query;
 
     if (!store_id) {
       return error(res, 'store_id is required', 400);
     }
 
-    const products = await ProductService.getPublicMenu(store_id);
-    return success(res, products, 'Products retrieved successfully');
+    // Allowed pagination sizes
+    const allowedLimits = [10, 25, 50, 100, 200, 500];
+    let pageNum = parseInt(page) || 1;
+    let limitNum = parseInt(limit) || 200;
+
+    // Validate pagination parameters
+    if (pageNum < 1) pageNum = 1;
+    if (!allowedLimits.includes(limitNum)) limitNum = 200;
+
+    // Build filters
+    const filters = {
+      search: search || null,
+      category_id: category_id || null,
+    };
+
+    const result = await ProductService.getPublicMenuPaginated(store_id, pageNum, limitNum, filters);
+    return success(res, result.data, 'Products retrieved successfully', 200, result.pagination);
   } catch (err) {
     console.error('Public menu error:', err);
     return error(res, 'Failed to fetch products', 500);

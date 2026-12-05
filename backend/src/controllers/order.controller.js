@@ -10,7 +10,7 @@ const getAllOrders = async (req, res) => {
     // For protected routes, use storeId from params
     // For public routes, use store_id from query
     const store_id = req.params.storeId || req.query.store_id;
-    const { status, order_type, table_id, date_from, date_to, page, limit } = req.query;
+    const { status, order_type, table_id, date_from, date_to, page, limit, search } = req.query;
 
     if (!store_id) {
       return error(res, 'store_id is required', 400);
@@ -22,6 +22,7 @@ const getAllOrders = async (req, res) => {
       table_id,
       date_from,
       date_to,
+      search, // Add search parameter
       page: page || 1,
       limit: limit || 20,
     };

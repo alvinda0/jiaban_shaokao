@@ -30,6 +30,13 @@ interface FormState {
   variants: SimpleVariant[]
 }
 
+interface PaginationState {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+}
+
 const defaultForm: FormState = {
   name: '',
   category_id: '',
@@ -47,6 +54,8 @@ const defaultForm: FormState = {
   variants: [],
 }
 
+const paginationLimits = [10, 25, 50, 100, 200, 500] as const
+
 export default function ProductsPage() {
   const qc = useQueryClient()
   const { currentStoreId, activeStore } = useAuthStore()
@@ -57,27 +66,46 @@ export default function ProductsPage() {
   const [form, setForm] = useState<FormState>(defaultForm)
   const [confirmDelete, setConfirmDelete] = useState<Product | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState<string>('')
+  const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState<typeof paginationLimits[number]>(10)
+
+  // Build query params for backend
+  const queryParams = new URLSearchParams()
+  queryParams.append('page', page.toString())
+  queryParams.append('limit', limit.toString())
+  if (searchQuery) queryParams.append('search', searchQuery)
+  if (selectedCategory) queryParams.append('category_id', selectedCategory)
 
   const { data, isLoading } = useQuery({
-    queryKey: ['products', storeId],
-    queryFn: () => getProducts(storeId),
+    queryKey: ['products', storeId, { page, limit, searchQuery, selectedCategory }],
+    queryFn: () => getProducts(storeId, queryParams.toString()),
     enabled: !!storeId,
   })
 
   const { data: categoriesData } = useQuery({
     queryKey: ['categories', storeId],
     queryFn: () => getCategories(storeId),
-    enabled: !!storeId && (modal === 'create' || modal === 'edit'),
+    enabled: !!storeId,
   })
 
   const products = data?.data ?? []
+  const pagination = data?.pagination as PaginationState | undefined
   const categories = categoriesData?.data ?? []
 
-  // Build category tree for dropdown
-  const categoryTree: Array<{ id: string; name: string; isChild: boolean }> = []
+  // Build category tree for dropdown - hanya parent categories
+  const parentCategories: Array<{ id: string; name: string }> = []
   
-  // Get parents first
+  // Get parents only
   const parents = categories.filter((c) => !c.parent_id).sort((a, b) => a.sort_order - b.sort_order)
+  
+  parents.forEach((parent) => {
+    parentCategories.push({ id: parent.id, name: parent.name })
+  })
+  
+  // Build category tree untuk modal - dengan sub categories
+  const categoryTree: Array<{ id: string; name: string; isChild: boolean }> = []
   
   parents.forEach((parent) => {
     // Add parent
@@ -92,14 +120,6 @@ export default function ProductsPage() {
       categoryTree.push({ id: child.id, name: child.name, isChild: true })
     })
   })
-
-  // Group by category
-  const grouped = products.reduce((acc, p) => {
-    const cat = p.category_name || 'Uncategorized'
-    if (!acc[cat]) acc[cat] = []
-    acc[cat].push(p)
-    return acc
-  }, {} as Record<string, Product[]>)
 
   // Mutations
   const createMutation = useMutation({
@@ -276,26 +296,110 @@ export default function ProductsPage() {
       <Toaster position="top-right" />
       
       <div className={styles.header}>
-        <div>
+        <div className={styles.headerLeft}>
           <h1 className={styles.title}>Produk</h1>
           <p className={styles.subtitle}>
-            {activeStore?.name} · {products.length} produk
+            {activeStore?.name} · {pagination?.total ?? products.length} produk
           </p>
         </div>
-        <button className={styles.btnPrimary} onClick={openCreate}>
-          + Tambah Produk
-        </button>
+        
+        <div className={styles.headerRight}>
+          <div className={styles.searchBoxInline}>
+            <span className={styles.searchIcon}>🔍</span>
+            <input
+              type="text"
+              className={styles.searchInputInline}
+              placeholder="Cari nama produk atau deskripsi..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                setPage(1) // Reset to first page on search
+              }}
+            />
+            {searchQuery && (
+              <button 
+                className={styles.clearBtn}
+                onClick={() => {
+                  setSearchQuery('')
+                  setPage(1)
+                }}
+                title="Hapus pencarian">
+                ✕
+              </button>
+            )}
+          </div>
+          
+          <select
+            className={styles.filterSelect}
+            value={selectedCategory}
+            onChange={(e) => {
+              setSelectedCategory(e.target.value)
+              setPage(1) // Reset to first page on category change
+            }}
+          >
+            <option value="">📂 全部</option>
+            {parentCategories.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+          <button className={styles.btnPrimary} onClick={openCreate}>
+            + Tambah Produk
+          </button>
+        </div>
       </div>
+
+      {(searchQuery || selectedCategory) && (
+        <div className={styles.filterInfo}>
+          <span className={styles.filterActive}>
+            {searchQuery && `🔍 "${searchQuery}"`}
+            {searchQuery && selectedCategory && ' • '}
+            {selectedCategory && `📂 ${categoryTree.find(c => c.id === selectedCategory)?.name}`}
+          </span>
+          <button
+            className={styles.resetBtnInline}
+            onClick={() => {
+              setSearchQuery('')
+              setSelectedCategory('')
+              setPage(1)
+            }}
+          >
+            ✕ Hapus Filter
+          </button>
+        </div>
+      )}
 
       {isLoading && <div className={styles.loading}>Loading...</div>}
 
       {/* Products by Category */}
-      {Object.keys(grouped).length > 0 &&
-        Object.entries(grouped).map(([cat, items]) => (
-          <div key={cat} className={styles.categorySection}>
-            <h2 className={styles.categoryTitle}>{cat}</h2>
+      {products.length > 0 && (
+        <>
+          {/* Pagination and limit controls */}
+          <div className={styles.paginationTop}>
+            <div className={styles.limitControl}>
+              <label>Tampilkan per halaman:</label>
+              <select 
+                value={limit} 
+                onChange={(e) => {
+                  setLimit(Number(e.target.value) as typeof limit)
+                  setPage(1)
+                }}
+              >
+                {paginationLimits.map(l => (
+                  <option key={l} value={l}>{l}</option>
+                ))}
+              </select>
+            </div>
+            <div className={styles.paginationInfo}>
+              Halaman {pagination?.page} dari {pagination?.totalPages}
+              {pagination?.total && ` (Total: ${pagination.total} produk)`}
+            </div>
+          </div>
+
+          <div className={styles.categorySectionSingle}>
             <div className={styles.grid}>
-              {items.map((p) => (
+              {products.map((p) => (
                 <div key={p.id} className={styles.card}>
                   {p.image_url && (
                     <img
@@ -355,12 +459,62 @@ export default function ProductsPage() {
               ))}
             </div>
           </div>
-        ))}
+
+          {/* Pagination controls bottom */}
+          {pagination && pagination.totalPages > 1 && (
+            <div className={styles.paginationBottom}>
+              <button
+                className={styles.paginationBtn}
+                disabled={page === 1}
+                onClick={() => setPage(1)}
+              >
+                «
+              </button>
+              <button
+                className={styles.paginationBtn}
+                disabled={page === 1}
+                onClick={() => setPage(p => p - 1)}
+              >
+                ‹
+              </button>
+
+              <div className={styles.pageNumbers}>
+                {Array.from({ length: pagination.totalPages }, (_, i) => i + 1)
+                  .slice(Math.max(0, page - 2), Math.min(pagination.totalPages, page + 1))
+                  .map(pageNum => (
+                    <button
+                      key={pageNum}
+                      className={`${styles.paginationBtn} ${pageNum === page ? styles.paginationActive : ''}`}
+                      onClick={() => setPage(pageNum)}
+                    >
+                      {pageNum}
+                    </button>
+                  ))}
+              </div>
+
+              <button
+                className={styles.paginationBtn}
+                disabled={page === pagination.totalPages}
+                onClick={() => setPage(p => p + 1)}
+              >
+                ›
+              </button>
+              <button
+                className={styles.paginationBtn}
+                disabled={page === pagination.totalPages}
+                onClick={() => setPage(pagination.totalPages)}
+              >
+                »
+              </button>
+            </div>
+          )}
+        </>
+      )}
 
       {products.length === 0 && !isLoading && (
         <div className={styles.empty}>
-          <span>🍽️</span>
-          <p>Belum ada produk. Klik "Tambah Produk" untuk membuat.</p>
+          <span>🔍</span>
+          <p>Tidak ada produk yang sesuai dengan pencarian atau filter.</p>
         </div>
       )}
 

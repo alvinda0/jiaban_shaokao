@@ -70,6 +70,7 @@ export default function VouchersPage() {
   const [editTarget, setEditTarget] = useState<Voucher | null>(null)
   const [form, setForm] = useState<FormState>(defaultForm)
   const [confirmDelete, setConfirmDelete] = useState<Voucher | null>(null)
+  const [bundleProductSearch, setBundleProductSearch] = useState('')
 
   const { data: vouchersData, isLoading } = useQuery({
     queryKey: ['vouchers', currentStoreId],
@@ -85,7 +86,7 @@ export default function VouchersPage() {
     queryKey: ['products', currentStoreId],
     queryFn: () => {
       if (!currentStoreId) return Promise.resolve({ success: false, message: '', data: [] } as any)
-      return getProducts(currentStoreId) as Promise<{ success: boolean; message: string; data: Product[] }>
+      return getProducts(currentStoreId, '?page=1&limit=200') as Promise<{ success: boolean; message: string; data: Product[] }>
     },
     enabled: !!currentStoreId,
   })
@@ -103,6 +104,11 @@ export default function VouchersPage() {
   const stores: Store[] = storesData?.data ?? []
   const products: Product[] = productsData?.data ?? []
   const categories: Category[] = categoriesData?.data ?? []
+
+  // Filter products for bundle search
+  const filteredBundleProducts = products.filter(p => 
+    p.name.toLowerCase().includes(bundleProductSearch.toLowerCase())
+  )
 
   // Mutations
   const createMutation = useMutation({
@@ -167,6 +173,7 @@ export default function VouchersPage() {
     setModal(null)
     setEditTarget(null)
     setForm(defaultForm)
+    setBundleProductSearch('')
   }
 
   const handleSubmit = () => {
@@ -585,23 +592,105 @@ export default function VouchersPage() {
               {form.type === 'bundle' && (
                 <>
                   <label className={styles.label}>Produk Bundle *</label>
-                  <select
-                    className={styles.select}
-                    value={form.bundle_product_id}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        bundle_product_id: e.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">-- Pilih Produk --</option>
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} (Rp {Math.round(p.price).toLocaleString('id-ID')})
-                      </option>
-                    ))}
-                  </select>
+                  <div style={{ position: 'relative', display: 'flex', flexDirection: 'column' }}>
+                    <input
+                      type="text"
+                      className={styles.input}
+                      placeholder="Cari dan pilih produk..."
+                      value={
+                        form.bundle_product_id
+                          ? products.find(p => p.id === form.bundle_product_id)?.name || ''
+                          : bundleProductSearch
+                      }
+                      onChange={(e) => {
+                        setForm((f) => ({ ...f, bundle_product_id: '' }))
+                        setBundleProductSearch(e.target.value)
+                      }}
+                      autoComplete="off"
+                    />
+                    
+                    {/* Dropdown list */}
+                    {bundleProductSearch && filteredBundleProducts.length > 0 && (
+                      <div style={{
+                        position: 'absolute',
+                        top: '100%',
+                        left: 0,
+                        right: 0,
+                        background: 'white',
+                        border: '1px solid #ccc',
+                        borderTop: 'none',
+                        borderRadius: '0 0 8px 8px',
+                        maxHeight: '200px',
+                        overflowY: 'auto',
+                        zIndex: 100,
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                        marginTop: '-1px'
+                      }}>
+                        {filteredBundleProducts.map((p) => (
+                          <div
+                            key={p.id}
+                            onClick={() => {
+                              setForm((f) => ({ ...f, bundle_product_id: p.id }))
+                              setBundleProductSearch('')
+                            }}
+                            style={{
+                              padding: '10px 12px',
+                              cursor: 'pointer',
+                              borderBottom: '1px solid #f0f0f0',
+                              transition: 'background 0.2s',
+                              background: form.bundle_product_id === p.id ? '#f5f5f5' : 'white'
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.background = '#f5f5f5'
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.background = form.bundle_product_id === p.id ? '#f5f5f5' : 'white'
+                            }}
+                          >
+                            <div style={{ fontWeight: '500', color: '#000' }}>{p.name}</div>
+                            <div style={{ fontSize: '12px', color: '#999' }}>
+                              Rp {Math.round(p.price).toLocaleString('id-ID')}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* No results message */}
+                    {bundleProductSearch && filteredBundleProducts.length === 0 && (
+                      <div style={{
+                        position: 'absolute',
+                        top: '100%',
+                        left: 0,
+                        right: 0,
+                        background: 'white',
+                        border: '1px solid #ccc',
+                        borderTop: 'none',
+                        borderRadius: '0 0 8px 8px',
+                        padding: '12px',
+                        textAlign: 'center',
+                        color: '#999',
+                        zIndex: 100,
+                        marginTop: '-1px'
+                      }}>
+                        Produk tidak ditemukan
+                      </div>
+                    )}
+
+                    {/* Selected product display */}
+                    {form.bundle_product_id && !bundleProductSearch && (
+                      <div style={{
+                        padding: '8px',
+                        marginTop: '8px',
+                        background: '#f0fdf4',
+                        border: '1px solid #dcfce7',
+                        borderRadius: '6px',
+                        color: '#166534'
+                      }}>
+                        ✓ {products.find(p => p.id === form.bundle_product_id)?.name}
+                      </div>
+                    )}
+                  </div>
 
                   <div className={styles.row}>
                     <div className={styles.col}>
