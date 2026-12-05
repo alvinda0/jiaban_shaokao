@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
-import { Plus, RefreshCw, Filter } from 'lucide-react';
+import { Plus, Filter, RefreshCw } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/authStore';
 import { useOrderStore } from '@/store/orderStore';
@@ -36,6 +36,10 @@ export default function Orders() {
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [startDate, setStartDate] = useState<string>('');
+  const [startTime, setStartTime] = useState<string>('00:00');
+  const [endDate, setEndDate] = useState<string>('');
+  const [endTime, setEndTime] = useState<string>('23:59');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
@@ -195,6 +199,60 @@ export default function Orders() {
       }
       if (searchQuery.trim()) {
         filters.search = searchQuery.trim();
+      }
+      
+      // Convert from UTC+7 to UTC
+      // User input 10:00 (UTC+7) should send 03:00 (UTC)
+      if (startDate && startTime) {
+        try {
+          const [hours, minutes] = startTime.split(':').map(Number);
+          if (isNaN(hours) || isNaN(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+            throw new Error('Invalid time format');
+          }
+          
+          // Subtract 7 hours to convert UTC+7 to UTC
+          let utcHours = hours - 7;
+          let dateForQuery = startDate;
+          
+          // If hours go negative, need to go to previous day
+          if (utcHours < 0) {
+            utcHours += 24;
+            const dateObj = new Date(`${startDate}T00:00:00`);
+            dateObj.setDate(dateObj.getDate() - 1);
+            dateForQuery = dateObj.toISOString().split('T')[0];
+          }
+          
+          const utcTimeStr = `${String(utcHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
+          filters.date_from = new Date(`${dateForQuery}T${utcTimeStr}Z`).toISOString();
+        } catch (err) {
+          console.error('Invalid start time format:', err);
+        }
+      }
+      
+      if (endDate && endTime) {
+        try {
+          const [hours, minutes] = endTime.split(':').map(Number);
+          if (isNaN(hours) || isNaN(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+            throw new Error('Invalid time format');
+          }
+          
+          // Subtract 7 hours to convert UTC+7 to UTC
+          let utcHours = hours - 7;
+          let dateForQuery = endDate;
+          
+          // If hours go negative, need to go to previous day
+          if (utcHours < 0) {
+            utcHours += 24;
+            const dateObj = new Date(`${endDate}T00:00:00`);
+            dateObj.setDate(dateObj.getDate() - 1);
+            dateForQuery = dateObj.toISOString().split('T')[0];
+          }
+          
+          const utcTimeStr = `${String(utcHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:59`;
+          filters.date_to = new Date(`${dateForQuery}T${utcTimeStr}Z`).toISOString();
+        } catch (err) {
+          console.error('Invalid end time format:', err);
+        }
       }
 
       const response = await orderService.getOrdersAdmin(currentStoreId, filters);
@@ -712,7 +770,7 @@ export default function Orders() {
     setCurrentPage(1); // Reset to page 1 on filter change
     loadOrders();
     loadVouchers(); // Load vouchers
-  }, [currentStoreId, statusFilter, searchQuery, pageSize]);
+  }, [currentStoreId, statusFilter, searchQuery, startDate, startTime, endDate, endTime, pageSize]);
 
   // Load orders on page change
   useEffect(() => {
@@ -725,6 +783,10 @@ export default function Orders() {
   const handleResetFilters = () => {
     setStatusFilter('all');
     setSearchQuery('');
+    setStartDate('');
+    setStartTime('00:00');
+    setEndDate('');
+    setEndTime('23:59');
     setCurrentPage(1);
   };
 
@@ -765,21 +827,68 @@ export default function Orders() {
               />
             </div>
             <div className={styles.filterRight}>
-              {/* WebSocket status hidden */}
               <button onClick={() => setShowSalesReportModal(true)} className={styles.btnReport}>
                 📊 Laporan Penjualan
               </button>
               <button onClick={handleResetFilters} className={styles.btnReset}>
                 ↻ Reset Filter
               </button>
-              <button onClick={() => loadOrders()} className={styles.btnRefresh}>
-                <RefreshCw size={16} />
-                Refresh
-              </button>
               <button onClick={() => setShowCreateModal(true)} className={styles.btnNew}>
                 <Plus size={20} />
                 Pesanan Baru
               </button>
+            </div>
+          </div>
+
+          {/* Date Range Row */}
+          <div className={styles.filterBottom}>
+            <span className={styles.dateRangeLabel}>📅 Range Tanggal & Jam:</span>
+            <div className={styles.dateRangeGroup}>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className={styles.dateInput}
+                title="Dari tanggal"
+              />
+              <input
+                type="text"
+                placeholder="HH:MM"
+                value={startTime}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(val) || val === '' || val.length <= 5) {
+                    setStartTime(val);
+                  }
+                }}
+                maxLength={5}
+                className={styles.timeInput}
+                title="Dari jam (HH:MM)"
+              />
+              
+              <span className={styles.separator}>→</span>
+              
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className={styles.dateInput}
+                title="Sampai tanggal"
+              />
+              <input
+                type="text"
+                placeholder="HH:MM"
+                value={endTime}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(val) || val === '' || val.length <= 5) {
+                    setEndTime(val);
+                  }
+                }}
+                maxLength={5}
+                className={styles.timeInput}
+                title="Sampai jam (HH:MM)"
+              />
             </div>
           </div>
         </div>
