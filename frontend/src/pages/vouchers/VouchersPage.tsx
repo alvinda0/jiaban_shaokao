@@ -85,7 +85,7 @@ export default function VouchersPage() {
     queryKey: ['products', currentStoreId],
     queryFn: () => {
       if (!currentStoreId) return Promise.resolve({ success: false, message: '', data: [] } as any)
-      return getProducts(currentStoreId) as Promise<{ success: boolean; message: string; data: Product[] }>
+      return getProducts(currentStoreId, '?page=1&limit=200') as Promise<{ success: boolean; message: string; data: Product[] }>
     },
     enabled: !!currentStoreId,
   })
