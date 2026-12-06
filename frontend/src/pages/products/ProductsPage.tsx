@@ -27,6 +27,7 @@ interface FormState {
   is_available: number
   is_active: number
   sort_order: number
+  posisi: number
   variants: SimpleVariant[]
 }
 
@@ -51,6 +52,7 @@ const defaultForm: FormState = {
   is_available: 1,
   is_active: 1,
   sort_order: 0,
+  posisi: 0,
   variants: [],
 }
 
@@ -204,6 +206,7 @@ export default function ProductsPage() {
       is_available: product.is_available ? 1 : 0,
       is_active: product.is_active ? 1 : 0,
       sort_order: product.sort_order,
+      posisi: product.sort_order,
       variants: simpleVariants,
     })
     setModal('edit')
@@ -236,6 +239,7 @@ export default function ProductsPage() {
 
     const payload = {
       ...form,
+      sort_order: form.posisi,
       variants: formattedVariants,
     }
 
@@ -583,6 +587,25 @@ export default function ProductsPage() {
                       setForm((f) => ({ ...f, description: e.target.value }))
                     }
                   />
+                </div>
+              </div>
+
+              <div className={styles.row}>
+                <div>
+                  <label className={styles.label}>Posisi (opsional)</label>
+                  <input
+                    className={styles.input}
+                    type="text"
+                    placeholder="0"
+                    value={form.posisi ? form.posisi.toString() : ''}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, '')
+                      setForm((f) => ({ ...f, posisi: parseInt(value) || 0 }))
+                    }}
+                  />
+                  <div className={styles.hint}>
+                    Posisi urutan tampilan produk (semakin kecil, semakin atas)
+                  </div>
                 </div>
               </div>
             </div>
