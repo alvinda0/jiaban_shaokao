@@ -19,7 +19,7 @@ export interface User {
   role_name?: string
   is_active: number
   created_at: string
-  stores: StoreUser[]
+  company_id?: string
   store_id?: string
   store?: {
     name: string
@@ -28,6 +28,7 @@ export interface User {
     is_active: boolean
     logo_url: string
   } | null
+  stores: StoreUser[]
 }
 
 export interface Store {
@@ -40,6 +41,9 @@ export interface Store {
   is_active: number
   created_at: string
   updated_at: string
+  timezone?: string
+  company_id?: string | null
+  company_name?: string | null
 }
 
 export interface StoreUser {

@@ -20,16 +20,20 @@ const getRoles = async (req, res) => {
   }
 };
 
-// GET /api/users - Get all users or users by store
+// GET /api/users - Get all users or users by store/company
 const getAll = async (req, res) => {
   try {
-    const { role, store_id } = req.user;
+    const { role_name, store_id, company_id } = req.user;
     
     let users;
-    if (role === 'superuser') {
+    if (role_name === 'superuser') {
+      // Superuser sees all users
       users = await UserService.getAllUsers();
+    } else if (role_name === 'owner') {
+      // Owner sees users from their company only
+      users = await UserService.getUsersByCompany(company_id);
     } else {
-      // Non-superuser only sees users from their store
+      // Admin/Captain/Kitchen see users from their store only
       users = await UserService.getUsersByStore(store_id);
     }
     

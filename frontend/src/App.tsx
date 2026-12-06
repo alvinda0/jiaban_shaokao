@@ -3,6 +3,7 @@ import OrderPage from '@/pages/order/OrderPage'
 import LoginPage from '@/pages/auth/LoginPage'
 import MenuPage from '@/pages/menu/MenuPage'
 import DashboardPage from '@/pages/dashboard/DashboardPage'
+import CompaniesPage from '@/pages/companies/CompaniesPage'
 import StorePage from '@/pages/store/StorePage'
 import UsersPage from '@/pages/users/UsersPage'
 import VouchersPage from '@/pages/vouchers/VouchersPage'
@@ -30,6 +31,7 @@ function App() {
         <Route element={<MainLayout />}>
           <Route path="/dashboard"  element={<DashboardPage />} />
           <Route path="/profile"    element={<ProfilePage />} />
+          <Route path="/companies"  element={<CompaniesPage />} />
           <Route path="/stores"     element={<StorePage />} />
           <Route path="/users"      element={<UsersPage />} />
           <Route path="/vouchers"   element={<VouchersPage />} />

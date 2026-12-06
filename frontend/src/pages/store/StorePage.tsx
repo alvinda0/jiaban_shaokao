@@ -17,6 +17,7 @@ interface FormState {
   logo_url: string
   is_active: number
   timezone?: string
+  company_id?: string
 }
 
 const defaultForm: FormState = {
@@ -26,10 +27,13 @@ const defaultForm: FormState = {
   logo_url: '',
   is_active: 1,
   timezone: 'Asia/Jakarta',
+  company_id: '',
 }
 
 export default function StorePage() {
   const qc = useQueryClient()
+  const { user } = useAuthStore()
+  const isSuperuser = user?.role_name === 'superuser'
   const [modal, setModal] = useState<'create' | 'edit' | null>(null)
   const [editTarget, setEditTarget] = useState<Store | null>(null)
   const [form, setForm] = useState<FormState>(defaultForm)
@@ -41,7 +45,22 @@ export default function StorePage() {
     queryFn: getStores,
   })
 
+  // Fetch companies only for superuser
+  const { data: companiesData } = useQuery({
+    queryKey: ['companies'],
+    queryFn: async () => {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/companies?page=1&limit=100`, {
+        headers: {
+          Authorization: `Bearer ${useAuthStore.getState().token}`,
+        },
+      })
+      return res.json()
+    },
+    enabled: isSuperuser, // Only fetch if superuser
+  })
+
   const stores: Store[] = data?.data ?? []
+  const companies = companiesData?.data ?? []
 
   // Mutations
   const createMutation = useMutation({
@@ -70,7 +89,12 @@ export default function StorePage() {
 
   // Handlers
   const openCreate = () => {
-    setForm(defaultForm)
+    const initialForm = { ...defaultForm }
+    // For owner, auto-set company_id from JWT (if not superuser)
+    if (!isSuperuser && user?.company_id) {
+      initialForm.company_id = user.company_id
+    }
+    setForm(initialForm)
     setModal('create')
   }
 
@@ -83,6 +107,7 @@ export default function StorePage() {
       logo_url: store.logo_url || '',
       is_active: store.is_active,
       timezone: (store as any).timezone || 'Asia/Jakarta',
+      company_id: (store as any).company_id || '',
     })
     setModal('edit')
   }
@@ -173,6 +198,9 @@ export default function StorePage() {
               </span>
             </div>
 
+            {store.company_name && (
+              <p className={styles.company}>🏢 {store.company_name}</p>
+            )}
             {store.address && (
               <p className={styles.address}>📍 {store.address}</p>
             )}
@@ -228,6 +256,26 @@ export default function StorePage() {
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 autoFocus
               />
+
+              {isSuperuser && (
+                <>
+                  <label className={styles.label}>Company</label>
+                  <select
+                    className={styles.input}
+                    value={form.company_id || ''}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, company_id: e.target.value || undefined }))
+                    }
+                  >
+                    <option value="">-- Pilih Company --</option>
+                    {companies.map((company: any) => (
+                      <option key={company.id} value={company.id}>
+                        {company.name}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
 
               <label className={styles.label}>Alamat</label>
               <textarea

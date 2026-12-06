@@ -3,6 +3,7 @@ const router = express.Router();
 
 const authRoutes     = require('./auth.routes');
 const userRoutes     = require('./user.routes');
+const companyRoutes  = require('./company.routes');
 const storeRoutes    = require('./store.routes');
 const voucherRoutes  = require('./voucher.routes');
 const tableRoutes    = require('./table.routes');
@@ -23,6 +24,7 @@ const auditRoutes    = require('./audit.routes');
 
 router.use('/auth',                          authRoutes);
 router.use('/users',                         userRoutes);
+router.use('/companies',                     companyRoutes);
 router.use('/stores',                        storeRoutes);
 router.use('/vouchers',                      voucherRoutes);
 router.use('/stores/:storeId/tables',        tableRoutes);

@@ -12,6 +12,10 @@ class UserService {
     return await UserModel.findByStoreId(storeId);
   }
 
+  static async getUsersByCompany(companyId) {
+    return await UserModel.findByCompanyId(companyId);
+  }
+
 
   static async getUserById(id) {
     const user = await UserModel.findById(id);

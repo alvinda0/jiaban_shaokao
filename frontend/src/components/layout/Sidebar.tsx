@@ -13,6 +13,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { label: 'Dashboard',  path: '/dashboard', icon: '📊', roles: ['superuser', 'admin', 'captain', 'kitchen'] },
+  { label: 'Companies',  path: '/companies', icon: '🏢', roles: ['superuser'] },
   { label: 'Stores',     path: '/stores',    icon: '🏪', roles: ['superuser'] },
   { label: 'Users',      path: '/users',     icon: '👥', roles: ['superuser'] },
   { label: 'Meja',       path: '/tables',    icon: '🪑', roles: ['superuser', 'admin', 'captain'] },

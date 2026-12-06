@@ -22,7 +22,7 @@ class StoreService {
 
  
   static async createStore(storeData) {
-    const { name, address, phone, logo_url, timezone } = storeData;
+    const { name, address, phone, timezone, company_id } = storeData;
 
     if (!name || name.trim() === '') {
       throw { status: 400, message: 'Store name is required' };
@@ -37,11 +37,11 @@ class StoreService {
     const result = await StoreModel.create({ 
       name, 
       address, 
-      phone, 
-      logo_url,
-      timezone: timezone || 'Asia/Jakarta'
+      phone,
+      timezone: timezone || 'Asia/Jakarta',
+      company_id
     });
-    return await StoreModel.findById(result.insertId);
+    return await StoreModel.findById(result.id);
   }
 
  

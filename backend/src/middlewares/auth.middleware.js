@@ -89,4 +89,39 @@ const checkStoreAccess = (req, res, next) => {
   next();
 };
 
-module.exports = { authenticate, authorize, checkStoreAccess };
+// Check if user has access to specific company
+// Superuser can access all companies, owner can only access their own company
+const checkCompanyAccess = (req, res, next) => {
+  const { role, company_id: userCompanyId, id: userId } = req.user;
+  const requestedCompanyId = req.params.id || req.body.company_id;
+
+  console.log('🏢 Company access check:', {
+    userRole: role,
+    userCompanyId,
+    requestedCompanyId,
+    isSuperuser: role === 'superuser'
+  });
+
+  // Superuser can access all companies
+  if (role === 'superuser') {
+    return next();
+  }
+
+  // Owner can only access their own company
+  if (role === 'owner') {
+    if (!requestedCompanyId) {
+      return next(); // Allow if no specific company requested
+    }
+    
+    if (requestedCompanyId !== userCompanyId) {
+      return res.status(403).json({
+        success: false,
+        message: 'You can only access your own company'
+      });
+    }
+  }
+
+  next();
+};
+
+module.exports = { authenticate, authorize, checkStoreAccess, checkCompanyAccess };

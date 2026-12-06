@@ -38,13 +38,36 @@ const getById = async (req, res) => {
 // POST /api/stores
 const create = async (req, res) => {
   try {
-    const { name, address, phone, logo_url, timezone } = req.body;
+    const { name, address, phone, timezone, company_id } = req.body;
+    const { role_name, company_id: userCompanyId } = req.user;
+    
+    if (!name) {
+      return error(res, 'Store name is required', 400);
+    }
+
+    // Determine company_id based on role
+    let assignCompanyId = company_id;
+    
+    if (role_name === 'superuser') {
+      // Superuser must specify company_id
+      if (!company_id) {
+        return error(res, 'company_id is required for superuser', 400);
+      }
+      assignCompanyId = company_id;
+    } else if (role_name === 'owner') {
+      // Owner's store goes to their own company
+      assignCompanyId = userCompanyId;
+    } else {
+      // Other roles shouldn't create stores
+      return error(res, 'Only superuser or owner can create stores', 403);
+    }
+    
     const store = await StoreService.createStore({ 
       name, 
       address, 
-      phone, 
-      logo_url,
-      timezone
+      phone,
+      timezone,
+      company_id: assignCompanyId
     });
     return success(res, store, 'Store created', 201);
   } catch (err) {
@@ -57,12 +80,11 @@ const create = async (req, res) => {
 // PUT /api/stores/:id
 const update = async (req, res) => {
   try {
-    const { name, address, phone, logo_url, is_active, timezone } = req.body;
+    const { name, address, phone, is_active, timezone } = req.body;
     const store = await StoreService.updateStore(req.params.id, {
       name,
       address,
       phone,
-      logo_url,
       is_active,
       timezone
     });

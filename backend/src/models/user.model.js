@@ -6,13 +6,30 @@ class UserModel {
    */
   static async findByEmail(email) {
     const result = await pool.query(
-      `SELECT u.*, r.name AS role_name
+      `SELECT u.*, r.name AS role_name,
+              s.company_id,
+              c.name AS company_name,
+              ucr.company_id AS company_id_from_role
        FROM users u
        JOIN roles r ON u.role_id = r.id
-       WHERE u.email = $1`,
+       LEFT JOIN stores s ON u.store_id = s.id
+       LEFT JOIN companies c ON s.company_id = c.id
+       LEFT JOIN user_company_roles ucr ON u.id = ucr.user_id
+       WHERE u.email = $1
+       LIMIT 1`,
       [email]
     );
-    return result.rows[0] || null;
+    
+    const user = result.rows[0];
+    if (!user) return null;
+    
+    // Prioritize company_id from user_company_roles if exists, otherwise from stores
+    if (user.company_id_from_role) {
+      user.company_id = user.company_id_from_role;
+    }
+    delete user.company_id_from_role;
+    
+    return user;
   }
 
   /**
@@ -22,14 +39,28 @@ class UserModel {
     const result = await pool.query(
       `SELECT u.id, u.name, u.email, u.store_id, u.is_active, u.created_at,
               r.id AS role_id, r.name AS role_name,
-              s.name AS store_name, s.address, s.phone, s.is_active AS store_is_active, s.logo_url
+              s.name AS store_name, s.address, s.phone, s.is_active AS store_is_active, s.logo_url, s.company_id,
+              c.name AS company_name,
+              ucr.company_id AS company_id_from_role
        FROM users u
        JOIN roles r ON u.role_id = r.id
        LEFT JOIN stores s ON u.store_id = s.id
+       LEFT JOIN companies c ON s.company_id = c.id
+       LEFT JOIN user_company_roles ucr ON u.id = ucr.user_id
        WHERE u.id = $1`,
       [id]
     );
-    return result.rows[0] || null;
+    
+    const user = result.rows[0];
+    if (!user) return null;
+    
+    // Prioritize company_id from user_company_roles if exists, otherwise from stores
+    if (user.company_id_from_role) {
+      user.company_id = user.company_id_from_role;
+    }
+    delete user.company_id_from_role;
+    
+    return user;
   }
 
   /**
@@ -37,13 +68,33 @@ class UserModel {
    */
   static async findByStoreId(storeId) {
     const result = await pool.query(
-      `SELECT u.id, u.name, u.email, u.is_active, u.created_at,
+      `SELECT u.id, u.name, u.email, u.store_id, u.is_active, u.created_at,
               r.name AS role_name
        FROM users u
        JOIN roles r ON u.role_id = r.id
        WHERE u.store_id = $1
        ORDER BY u.created_at DESC`,
       [storeId]
+    );
+    return result.rows;
+  }
+
+  /**
+   * Find all users by company ID
+   */
+  static async findByCompanyId(companyId) {
+    const result = await pool.query(
+      `SELECT DISTINCT u.id, u.name, u.email, u.store_id, u.is_active, u.created_at,
+              r.name AS role_name, s.company_id
+       FROM users u
+       JOIN roles r ON u.role_id = r.id
+       LEFT JOIN stores s ON u.store_id = s.id
+       WHERE s.company_id = $1 OR EXISTS (
+         SELECT 1 FROM user_company_roles ucr 
+         WHERE ucr.user_id = u.id AND ucr.company_id = $1
+       )
+       ORDER BY u.created_at DESC`,
+      [companyId]
     );
     return result.rows;
   }

@@ -2,32 +2,51 @@ const { pool } = require('../config/db');
 
 class StoreModel {
   /**
-   * Find all stores
+   * Find all stores with company info
    */
   static async findAll() {
     const result = await pool.query(
-      'SELECT * FROM stores ORDER BY created_at DESC'
+      `SELECT s.id, s.name, s.address, s.phone, s.is_active, s.created_at, s.updated_at, s.timezone,
+              COALESCE(c.logo_url, s.logo_url) as logo_url,
+              s.company_id,
+              c.name as company_name
+       FROM stores s
+       LEFT JOIN companies c ON s.company_id = c.id
+       ORDER BY s.created_at DESC`
     );
     return result.rows;
   }
 
   /**
-   * Find store by ID
+   * Find store by ID with company info
    */
   static async findById(id) {
     const result = await pool.query(
-      'SELECT * FROM stores WHERE id = $1',
+      `SELECT s.id, s.name, s.address, s.phone, s.is_active, s.created_at, s.updated_at, s.timezone,
+              COALESCE(c.logo_url, s.logo_url) as logo_url,
+              s.company_id,
+              c.name as company_name
+       FROM stores s
+       LEFT JOIN companies c ON s.company_id = c.id
+       WHERE s.id = $1`,
       [id]
     );
     return result.rows[0] || null;
   }
 
   /**
-   * Find active stores only
+   * Find active stores only with company info
    */
   static async findActive() {
     const result = await pool.query(
-      'SELECT * FROM stores WHERE is_active = true ORDER BY name'
+      `SELECT s.id, s.name, s.address, s.phone, s.is_active, s.created_at, s.updated_at, s.timezone,
+              COALESCE(c.logo_url, s.logo_url) as logo_url,
+              s.company_id,
+              c.name as company_name
+       FROM stores s
+       LEFT JOIN companies c ON s.company_id = c.id
+       WHERE s.is_active = true
+       ORDER BY s.name`
     );
     return result.rows;
   }
@@ -35,10 +54,10 @@ class StoreModel {
   /**
    * Create new store
    */
-  static async create({ name, address, phone, logo_url }) {
+  static async create({ name, address, phone, company_id }) {
     const result = await pool.query(
-      'INSERT INTO stores (name, address, phone, logo_url) VALUES ($1, $2, $3, $4) RETURNING *',
-      [name, address || null, phone || null, logo_url || null]
+      'INSERT INTO stores (name, address, phone, company_id) VALUES ($1, $2, $3, $4) RETURNING *',
+      [name, address || null, phone || null, company_id || null]
     );
     return result.rows[0];
   }
@@ -46,7 +65,7 @@ class StoreModel {
   /**
    * Update store
    */
-  static async update(id, { name, address, phone, logo_url, is_active }) {
+  static async update(id, { name, address, phone, is_active }) {
     const fields = [];
     const values = [];
     let paramIndex = 1;
@@ -62,10 +81,6 @@ class StoreModel {
     if (phone !== undefined) {
       fields.push(`phone = $${paramIndex++}`);
       values.push(phone);
-    }
-    if (logo_url !== undefined) {
-      fields.push(`logo_url = $${paramIndex++}`);
-      values.push(logo_url);
     }
     if (is_active !== undefined) {
       fields.push(`is_active = $${paramIndex++}`);

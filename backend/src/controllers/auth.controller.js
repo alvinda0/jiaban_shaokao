@@ -8,6 +8,7 @@ const { success, error } = require('../utils/response');
 const register = async (req, res) => {
   try {
     const { name, email, password, role, store_id } = req.body;
+    const { company_id, role_name } = req.user; // Get from JWT
 
     if (!name || !email || !password || !role) {
       return error(res, 'name, email, password, and role are required', 400);
@@ -16,6 +17,11 @@ const register = async (req, res) => {
     const allowedRoles = ['admin', 'captain', 'kitchen'];
     if (!allowedRoles.includes(role)) {
       return error(res, `role must be one of: ${allowedRoles.join(', ')}`, 400);
+    }
+
+    // Authorization: only superuser or owner can create users
+    if (role_name !== 'superuser' && role_name !== 'owner') {
+      return error(res, 'Only superuser or owner can create users', 403);
     }
 
     // Check if email already exists
@@ -30,6 +36,13 @@ const register = async (req, res) => {
       return error(res, 'Role not found', 404);
     }
 
+    // For non-superuser (owner), auto-assign to their company's store
+    let assignStore = store_id;
+    if (role_name !== 'superuser' && !assignStore) {
+      // Owner creating user: auto-assign to any store in their company
+      return error(res, 'store_id is required for non-superuser user creation', 400);
+    }
+
     const hashed = await bcrypt.hash(password, 10);
     
     await UserModel.create({
@@ -37,7 +50,7 @@ const register = async (req, res) => {
       email,
       password: hashed,
       role_id: roleData.id,
-      store_id: store_id || null
+      store_id: assignStore || null
     });
 
     const newUser = await UserModel.findByEmail(email);
@@ -83,7 +96,9 @@ const login = async (req, res) => {
         id: user.id, 
         email: user.email, 
         role: user.role_name,
-        store_id: user.store_id 
+        role_name: user.role_name,
+        store_id: user.store_id,
+        company_id: user.company_id  // Add company_id to JWT
       },
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
@@ -106,7 +121,7 @@ const me = async (req, res) => {
     // Don't return password
     const { password, ...userData } = user;
     
-    // Format response with store info
+    // Format response with store and company info
     const response = {
       id: userData.id,
       name: userData.name,
@@ -114,6 +129,7 @@ const me = async (req, res) => {
       role: userData.role_name,
       role_name: userData.role_name,
       store_id: userData.store_id,
+      company_id: userData.company_id,
       is_active: userData.is_active,
       created_at: userData.created_at,
       store: userData.store_id ? {
@@ -121,7 +137,12 @@ const me = async (req, res) => {
         address: userData.address,
         phone: userData.phone,
         is_active: userData.store_is_active,
-        logo_url: userData.logo_url
+        logo_url: userData.logo_url,
+        company_id: userData.company_id
+      } : null,
+      company: userData.company_id ? {
+        id: userData.company_id,
+        name: userData.company_name
       } : null
     };
     

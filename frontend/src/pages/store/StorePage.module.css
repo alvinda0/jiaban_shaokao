@@ -98,7 +98,8 @@
 
 .address,
 .phone,
-.timezone {
+.timezone,
+.company {
   font-size: 14px;
   color: #737373;
   margin: 6px 0;
