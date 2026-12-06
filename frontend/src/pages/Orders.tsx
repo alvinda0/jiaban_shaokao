@@ -248,7 +248,7 @@ export default function Orders() {
             dateForQuery = dateObj.toISOString().split('T')[0];
           }
           
-          const utcTimeStr = `${String(utcHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:59`;
+          const utcTimeStr = `${String(utcHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
           filters.date_to = new Date(`${dateForQuery}T${utcTimeStr}Z`).toISOString();
         } catch (err) {
           console.error('Invalid end time format:', err);
