@@ -173,6 +173,44 @@ class OrderService {
       throw new Error('Order not found');
     }
 
+    // Get order and all its items to restore stock
+    const order = await OrderModel.findById(order_id);
+    const items = await OrderModel.getOrderItems(order_id);
+
+    // Restore stock for all items in the order
+    if (items && items.length > 0) {
+      for (const item of items) {
+        const product = await ProductModel.findById(item.product_id);
+        
+        if (product && product.track_stock) {
+          try {
+            console.log(`📦 Restoring stock for voided order - product ${product.name} by ${item.qty}`);
+            
+            await ProductModel.increaseStock(item.product_id, item.qty);
+            
+            // Add stock movement record for restoration
+            await ProductModel.addStockMovement({
+              store_id: order.store_id,
+              product_id: item.product_id,
+              type: 'return',
+              quantity: item.qty,
+              reference_type: 'order',
+              reference_id: order_id,
+              notes: `Order ${order.order_number} - Entire order voided (${void_reason || 'no reason'})`,
+              created_by: voided_by,
+            }).catch(err => {
+              console.error('❌ Error adding stock movement:', err.message);
+            });
+            
+            console.log(`✅ Stock restored for item ${item.product_id}`);
+          } catch (err) {
+            console.error('❌ Error restoring stock for item:', err.message);
+            // Continue with other items even if one fails
+          }
+        }
+      }
+    }
+
     await OrderModel.updateStatus(order_id, 'void', { voided_by, void_reason });
     return await OrderModel.findById(order_id);
   }
@@ -374,6 +412,61 @@ class OrderService {
 
     const { qty, notes, variants } = itemData;
 
+    // Handle stock adjustment if quantity is changed
+    if (qty !== undefined && qty !== item.qty) {
+      const product = await ProductModel.findById(item.product_id);
+      
+      if (product && product.track_stock) {
+        const qty_difference = item.qty - qty; // positive = increase stock, negative = decrease stock
+        
+        try {
+          if (qty_difference > 0) {
+            // Quantity decreased - restore stock
+            console.log(`📦 Restoring stock for qty change - product ${product.name} by ${qty_difference}`);
+            await ProductModel.increaseStock(item.product_id, qty_difference);
+            
+            await ProductModel.addStockMovement({
+              store_id: order.store_id,
+              product_id: item.product_id,
+              type: 'return',
+              quantity: qty_difference,
+              reference_type: 'order',
+              reference_id: order.id,
+              notes: `Order ${order.order_number} - Item qty reduced from ${item.qty} to ${qty}`,
+              created_by: null,
+            }).catch(err => {
+              console.error('❌ Error adding stock movement:', err.message);
+            });
+          } else if (qty_difference < 0) {
+            // Quantity increased - reduce stock
+            const qty_to_reduce = Math.abs(qty_difference);
+            console.log(`📦 Reducing stock for qty increase - product ${product.name} by ${qty_to_reduce}`);
+            
+            const stockCheckResult = await ProductModel.reduceStockAtomic(item.product_id, qty_to_reduce);
+            if (!stockCheckResult) {
+              throw new Error('Insufficient stock - cannot increase quantity');
+            }
+            
+            await ProductModel.addStockMovement({
+              store_id: order.store_id,
+              product_id: item.product_id,
+              type: 'sale',
+              quantity: -qty_to_reduce,
+              reference_type: 'order',
+              reference_id: order.id,
+              notes: `Order ${order.order_number} - Item qty increased from ${item.qty} to ${qty}`,
+              created_by: null,
+            }).catch(err => {
+              console.error('❌ Error adding stock movement:', err.message);
+            });
+          }
+        } catch (err) {
+          console.error('❌ Error adjusting stock:', err.message);
+          throw new Error(`Gagal menyesuaikan stok: ${err.message}`);
+        }
+      }
+    }
+
     // Remove old variants if updating variants
     if (variants !== undefined) {
       await OrderModel.removeOrderItemVariants(order_item_id);
@@ -468,6 +561,37 @@ class OrderService {
       throw new Error('Cannot delete items from closed/void/merged order');
     }
 
+    // Get product details to check if it tracks stock
+    const product = await ProductModel.findById(item.product_id);
+    
+    // Restore stock if product tracks stock
+    if (product && product.track_stock) {
+      try {
+        console.log(`📦 Restoring stock for deleted item - product ${product.name} by ${item.qty}`);
+        
+        await ProductModel.increaseStock(item.product_id, item.qty);
+        
+        // Add stock movement record for restoration
+        await ProductModel.addStockMovement({
+          store_id: order.store_id,
+          product_id: item.product_id,
+          type: 'return',
+          quantity: item.qty,
+          reference_type: 'order',
+          reference_id: order.id,
+          notes: `Order ${order.order_number} - Item deleted`,
+          created_by: null,
+        }).catch(err => {
+          console.error('❌ Error adding stock movement:', err.message);
+        });
+        
+        console.log(`✅ Stock restored successfully`);
+      } catch (err) {
+        console.error('❌ Error restoring stock:', err.message);
+        throw new Error(`Gagal mengembalikan stok: ${err.message}`);
+      }
+    }
+
     // Remove variants first
     await OrderModel.removeOrderItemVariants(order_item_id);
 
@@ -487,10 +611,42 @@ class OrderService {
       throw new Error('Order item not found');
     }
 
+    const order = await OrderModel.findById(item.order_id);
+    
+    // Get product details to check if it tracks stock
+    const product = await ProductModel.findById(item.product_id);
+    
+    // Restore stock if product tracks stock
+    if (product && product.track_stock) {
+      try {
+        console.log(`📦 Restoring stock for product ${product.name} by ${item.qty}`);
+        
+        await ProductModel.increaseStock(item.product_id, item.qty);
+        
+        // Add stock movement record for restoration
+        await ProductModel.addStockMovement({
+          store_id: order.store_id,
+          product_id: item.product_id,
+          type: 'return',
+          quantity: item.qty,
+          reference_type: 'order',
+          reference_id: order.id,
+          notes: `Order ${order.order_number} - Item voided (${void_reason || 'no reason'})`,
+          created_by: voided_by,
+        }).catch(err => {
+          console.error('❌ Error adding stock movement:', err.message);
+        });
+        
+        console.log(`✅ Stock restored successfully`);
+      } catch (err) {
+        console.error('❌ Error restoring stock:', err.message);
+        throw new Error(`Gagal mengembalikan stok: ${err.message}`);
+      }
+    }
+
     await OrderModel.voidOrderItem(order_item_id, voided_by, void_reason);
 
     // Recalculate order totals
-    const order = await OrderModel.findById(item.order_id);
     await this.recalculateOrderTotals(item.order_id, order.order_type);
 
     return await OrderModel.getOrderItemById(order_item_id);
