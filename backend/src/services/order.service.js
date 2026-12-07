@@ -168,25 +168,64 @@ class OrderService {
 
   // Void order
   async voidOrder(order_id, voided_by, void_reason, store_id = null) {
+    console.log(`\n🔴 ===== VOID ORDER START: ${order_id} =====`);
+    
     const exists = await OrderModel.exists(order_id, store_id);
     if (!exists) {
       throw new Error('Order not found');
     }
 
-    // Get order and all its items to restore stock
+    // Get order and validate status
     const order = await OrderModel.findById(order_id);
+    console.log(`📋 Order found: ID=${order.id}, Status=${order.status}, Order#${order.order_number}`);
+    
+    // MUST be pending or processing to void with stock return
+    if (!['pending', 'processing'].includes(order.status)) {
+      throw new Error(`Cannot void order with status '${order.status}'. Only pending or processing orders can be voided.`);
+    }
+
     const items = await OrderModel.getOrderItems(order_id);
+    console.log(`📦 Items count: ${items ? items.length : 0}`);
+    
+    if (items && items.length > 0) {
+      console.log(`📋 Items to process:`);
+      items.forEach((item, idx) => {
+        console.log(`   [${idx}] ID: ${item.id}, Product: ${item.product_name}, Qty: ${item.qty}, Product_ID: ${item.product_id}, Status: ${item.status}`);
+      });
+    }
 
     // Restore stock for all items in the order
     if (items && items.length > 0) {
       for (const item of items) {
+        // Skip items that are already voided
+        if (item.status === 'voided') {
+          console.log(`\n  ⏭️  Skipping already voided item: ${item.product_name}`);
+          continue;
+        }
+
+        console.log(`\n  🔄 Processing item: ${item.product_name} (qty: ${item.qty}, status: ${item.status})`);
+        
+        // Validate qty before processing
+        if (!item.qty || item.qty <= 0) {
+          console.log(`  ⚠️  Item qty is invalid (${item.qty}), skipping...`);
+          continue;
+        }
+        
         const product = await ProductModel.findById(item.product_id);
+        
+        if (!product) {
+          console.log(`  ❌ Product not found for item ${item.id}`);
+          continue;
+        }
+
+        console.log(`  ✅ Product found: ${product.name}, track_stock: ${product.track_stock}, current_stock: ${product.stock_qty}`);
         
         if (product && product.track_stock) {
           try {
-            console.log(`📦 Restoring stock for voided order - product ${product.name} by ${item.qty}`);
+            console.log(`  📦 Restoring stock for product ${product.name} by ${item.qty}`);
             
-            await ProductModel.increaseStock(item.product_id, item.qty);
+            const result = await ProductModel.increaseStock(item.product_id, item.qty);
+            console.log(`  ✅ Stock increased! New stock: ${result.stock_qty}`);
             
             // Add stock movement record for restoration
             await ProductModel.addStockMovement({
@@ -199,20 +238,30 @@ class OrderService {
               notes: `Order ${order.order_number} - Entire order voided (${void_reason || 'no reason'})`,
               created_by: voided_by,
             }).catch(err => {
-              console.error('❌ Error adding stock movement:', err.message);
+              console.error('  ❌ Error adding stock movement:', err.message);
             });
             
-            console.log(`✅ Stock restored for item ${item.product_id}`);
+            console.log(`  ✅ Stock movement recorded`);
           } catch (err) {
-            console.error('❌ Error restoring stock for item:', err.message);
+            console.error(`  ❌ Error restoring stock for item ${item.product_name}:`, err.message);
             // Continue with other items even if one fails
           }
+        } else {
+          console.log(`  ⚠️ Product not found or doesn't track stock`);
         }
       }
+    } else {
+      console.log(`⚠️ No items to process for void`);
     }
 
+    console.log(`\n📌 Updating order status to 'void'...`);
     await OrderModel.updateStatus(order_id, 'void', { voided_by, void_reason });
-    return await OrderModel.findById(order_id);
+    console.log(`✅ Order status updated!`);
+    
+    const result = await OrderModel.findById(order_id);
+    console.log(`🔴 ===== VOID ORDER END: ${order_id} =====\n`);
+    
+    return result;
   }
 
   // Update order status
@@ -611,17 +660,44 @@ class OrderService {
       throw new Error('Order item not found');
     }
 
+    console.log(`\n🔴 ===== VOID ORDER ITEM START: ${order_item_id} =====`);
+    console.log(`📦 Item found:`, {
+      id: item.id,
+      product_id: item.product_id,
+      product_name: item.product_name,
+      qty: item.qty,
+      status: item.status,
+      order_id: item.order_id
+    });
+
     const order = await OrderModel.findById(item.order_id);
+    console.log(`📋 Order found:`, {
+      id: order.id,
+      status: order.status,
+      order_number: order.order_number
+    });
+    
+    // MUST be pending or processing to void with stock return
+    if (!['pending', 'processing'].includes(order.status)) {
+      throw new Error(`Cannot void item from order with status '${order.status}'. Only pending or processing orders' items can be voided.`);
+    }
     
     // Get product details to check if it tracks stock
     const product = await ProductModel.findById(item.product_id);
+    console.log(`✅ Product found:`, {
+      id: product.id,
+      name: product.name,
+      track_stock: product.track_stock,
+      current_stock: product.stock_qty
+    });
     
     // Restore stock if product tracks stock
     if (product && product.track_stock) {
       try {
         console.log(`📦 Restoring stock for product ${product.name} by ${item.qty}`);
         
-        await ProductModel.increaseStock(item.product_id, item.qty);
+        const result = await ProductModel.increaseStock(item.product_id, item.qty);
+        console.log(`✅ Stock increased! New stock: ${result.stock_qty}`);
         
         // Add stock movement record for restoration
         await ProductModel.addStockMovement({
@@ -637,19 +713,26 @@ class OrderService {
           console.error('❌ Error adding stock movement:', err.message);
         });
         
-        console.log(`✅ Stock restored successfully`);
+        console.log(`✅ Stock movement recorded`);
       } catch (err) {
         console.error('❌ Error restoring stock:', err.message);
         throw new Error(`Gagal mengembalikan stok: ${err.message}`);
       }
+    } else {
+      console.log(`⚠️ Product not found or doesn't track stock`);
     }
 
+    console.log(`📌 Voiding order item...`);
     await OrderModel.voidOrderItem(order_item_id, voided_by, void_reason);
 
     // Recalculate order totals
+    console.log(`📌 Recalculating order totals...`);
     await this.recalculateOrderTotals(item.order_id, order.order_type);
 
-    return await OrderModel.getOrderItemById(order_item_id);
+    const result = await OrderModel.getOrderItemById(order_item_id);
+    console.log(`🔴 ===== VOID ORDER ITEM END: ${order_item_id} =====\n`);
+    
+    return result;
   }
 
   // Set item as complimentary

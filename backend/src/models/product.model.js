@@ -298,17 +298,28 @@ class ProductModel {
 
   // Increase stock (for restocking)
   static async increaseStock(id, quantity) {
+    // Ensure quantity is a number
+    const qty = parseFloat(quantity);
+    
+    if (isNaN(qty)) {
+      throw new Error(`Invalid quantity: ${quantity}`);
+    }
+    
+    console.log(`    [ProductModel] increaseStock: id=${id}, quantity=${qty} (type: ${typeof qty})`);
+    
     const result = await pool.query(
       `UPDATE products 
        SET stock_qty = stock_qty + $1 
        WHERE id = $2 AND track_stock = true 
-       RETURNING stock_qty`,
-      [quantity, id]
+       RETURNING id, stock_qty`,
+      [qty, id]
     );
     
     if (result.rows.length === 0) {
       throw new Error('Product not found or does not track stock');
     }
+    
+    console.log(`    [ProductModel] increaseStock result: ${JSON.stringify(result.rows[0])}`);
     
     return result.rows[0];
   }
@@ -341,14 +352,18 @@ class ProductModel {
   static async addStockMovement(data) {
     const { store_id, product_id, type, quantity, reference_type, reference_id, notes, created_by } = data;
 
+    console.log(`    [ProductModel] addStockMovement: type=${type}, qty=${quantity}, notes=${notes}`);
+
     // Get current stock
     const product = await this.findById(product_id);
     if (!product) {
       throw new Error('Product not found');
     }
 
-    const qty_change = quantity; // Can be positive or negative
+    const qty_change = parseFloat(quantity); // Can be positive or negative
     const qty_after = parseFloat(product.stock_qty) + qty_change;
+
+    console.log(`    [ProductModel] Before: stock_qty=${product.stock_qty}, After: stock_qty=${qty_after}`);
 
     const result = await pool.query(
       `INSERT INTO stock_movements 
@@ -356,6 +371,9 @@ class ProductModel {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
       [store_id, product_id, type, qty_change, qty_after, reference_type || null, reference_id || null, notes || null, created_by || null]
     );
+    
+    console.log(`    [ProductModel] addStockMovement result: ID=${result.rows[0].id}`);
+    
     return result.rows[0];
   }
 
