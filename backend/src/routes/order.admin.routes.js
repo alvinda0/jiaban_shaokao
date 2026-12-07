@@ -1,10 +1,13 @@
 const express = require('express');
 const router = express.Router({ mergeParams: true });
 const orderController = require('../controllers/order.controller');
+const pinController = require('../controllers/pin.controller');
 const { authenticate, authorize, checkStoreAccess } = require('../middlewares/auth.middleware');
 
-
+// Global middleware for all order routes
 router.use(authenticate, authorize(['superuser', 'admin', 'captain', 'cashier']), checkStoreAccess);
+
+// Standard order routes (accessible to all authorized roles)
 router.get('/', orderController.getAllOrders);
 router.get('/statistics/today', orderController.getTodayStatistics);
 router.get('/:id', orderController.getOrderById);
@@ -13,12 +16,25 @@ router.post('/', orderController.createOrder);
 router.put('/:id', orderController.updateOrder);
 router.patch('/:id/status', orderController.updateOrderStatus);
 router.delete('/:id', orderController.deleteOrder);
-router.post('/:id/void', orderController.voidOrder);
 router.post('/:id/items', orderController.addOrderItem);
 router.put('/:id/items/:item_id', orderController.updateOrderItem);
 router.patch('/:id/items/:item_id/status', orderController.updateOrderItemStatus);
 router.delete('/:id/items/:item_id', orderController.deleteOrderItem);
-router.post('/:id/items/:item_id/void', orderController.voidOrderItem);
+
+// Cancel endpoints (CAPTAIN ONLY - requires PIN)
+router.post('/:id/cancel', (req, res, next) => {
+  if (req.user?.role !== 'captain') {
+    return res.status(403).json({ success: false, message: 'Only CAPTAIN can cancel orders' });
+  }
+  next();
+}, pinController.cancelFullOrder);
+
+router.post('/:id/items/:item_id/cancel/qty', (req, res, next) => {
+  if (req.user?.role !== 'captain') {
+    return res.status(403).json({ success: false, message: 'Only CAPTAIN can cancel items' });
+  }
+  next();
+}, pinController.cancelOrderItem);
 router.post(
   '/:id/items/:item_id/complimentary',
   authorize(['superuser', 'admin', 'captain']),

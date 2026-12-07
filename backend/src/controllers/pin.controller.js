@@ -1,6 +1,7 @@
 const { success, error } = require('../utils/response');
 const OrderService = require('../services/order.service');
 const OrderModel = require('../models/order.model');
+const ProductModel = require('../models/product.model');
 const UserModel = require('../models/user.model');
 const { pool } = require('../config/db');
 
@@ -173,10 +174,27 @@ const cancelFullOrder = async (req, res) => {
         
         // Restore stock if needed
         if (item.qty > 0) {
-          await pool.query(
-            'UPDATE products SET stock = stock + $1 WHERE id = $2',
-            [item.qty, item.product_id]
-          ).catch(() => {});
+          console.log(`   📦 Restoring stock for product ${item.product_id}: +${item.qty}`);
+          try {
+            const result = await ProductModel.increaseStock(item.product_id, item.qty);
+            console.log(`   ✅ Stock restored: ${result.stock_qty}`);
+            
+            // Record stock movement
+            await ProductModel.addStockMovement({
+              store_id: order.store_id,
+              product_id: item.product_id,
+              type: 'return',
+              quantity: item.qty,
+              reference_type: 'order',
+              reference_id: orderId,
+              notes: `Order #${order.order_number} cancelled - Item voided (Reason: ${reason})`,
+              created_by: userId,
+            }).catch(err => {
+              console.error(`   ⚠️  Stock movement error: ${err.message}`);
+            });
+          } catch (err) {
+            console.error(`   ❌ Error restoring stock: ${err.message}`);
+          }
         }
       }
     }
@@ -252,10 +270,30 @@ const cancelOrderItem = async (req, res) => {
 
     // Restore stock
     if (item.qty > 0) {
-      await pool.query(
-        'UPDATE products SET stock = stock + $1 WHERE id = $2',
-        [item.qty, item.product_id]
-      ).catch(() => {});
+      console.log(`   📦 Restoring stock for product ${item.product_id}: +${item.qty}`);
+      try {
+        const result = await ProductModel.increaseStock(item.product_id, item.qty);
+        console.log(`   ✅ Stock restored: ${result.stock_qty}`);
+        
+        // Get order for stock movement
+        const orderForMovement = await OrderModel.findById(orderId);
+        
+        // Record stock movement
+        await ProductModel.addStockMovement({
+          store_id: orderForMovement.store_id,
+          product_id: item.product_id,
+          type: 'return',
+          quantity: item.qty,
+          reference_type: 'order',
+          reference_id: orderId,
+          notes: `Order #${orderForMovement.order_number} - Item cancelled (Reason: ${reason})`,
+          created_by: userId,
+        }).catch(err => {
+          console.error(`   ⚠️  Stock movement error: ${err.message}`);
+        });
+      } catch (err) {
+        console.error(`   ❌ Error restoring stock: ${err.message}`);
+      }
     }
 
     // Recalculate order totals
@@ -346,10 +384,30 @@ const reduceItemQty = async (req, res) => {
 
     // Restore stock
     if (qtyToRemove > 0) {
-      await pool.query(
-        'UPDATE products SET stock = stock + $1 WHERE id = $2',
-        [qtyToRemove, item.product_id]
-      ).catch(() => {});
+      console.log(`   📦 Restoring stock for product ${item.product_id}: +${qtyToRemove}`);
+      try {
+        const result = await ProductModel.increaseStock(item.product_id, qtyToRemove);
+        console.log(`   ✅ Stock restored: ${result.stock_qty}`);
+        
+        // Get order for stock movement
+        const orderForMovement = await OrderModel.findById(orderId);
+        
+        // Record stock movement
+        await ProductModel.addStockMovement({
+          store_id: orderForMovement.store_id,
+          product_id: item.product_id,
+          type: 'return',
+          quantity: qtyToRemove,
+          reference_type: 'order',
+          reference_id: orderId,
+          notes: `Order #${orderForMovement.order_number} - Qty reduced by ${qtyToRemove} (Reason: ${reason})`,
+          created_by: userId,
+        }).catch(err => {
+          console.error(`   ⚠️  Stock movement error: ${err.message}`);
+        });
+      } catch (err) {
+        console.error(`   ❌ Error restoring stock: ${err.message}`);
+      }
     }
 
     // Recalculate order totals

@@ -265,8 +265,8 @@ class ProductModel {
   static async reduceStockAtomic(id, quantity) {
     const result = await pool.query(
       `UPDATE products 
-       SET stock_qty = stock_qty - $1 
-       WHERE id = $2 AND track_stock = true AND stock_qty >= $1
+       SET stock_qty = stock_qty - $1::DECIMAL
+       WHERE id = $2 AND track_stock = true AND stock_qty >= $1::DECIMAL
        RETURNING stock_qty`,
       [quantity, id]
     );
@@ -283,7 +283,7 @@ class ProductModel {
   static async reduceStock(id, quantity) {
     const result = await pool.query(
       `UPDATE products 
-       SET stock_qty = stock_qty - $1 
+       SET stock_qty = stock_qty - $1::DECIMAL
        WHERE id = $2 AND track_stock = true 
        RETURNING stock_qty`,
       [quantity, id]
@@ -298,30 +298,55 @@ class ProductModel {
 
   // Increase stock (for restocking)
   static async increaseStock(id, quantity) {
-    // Ensure quantity is a number
+    // Ensure quantity is a number and handle DECIMAL correctly
     const qty = parseFloat(quantity);
     
     if (isNaN(qty)) {
       throw new Error(`Invalid quantity: ${quantity}`);
     }
     
-    console.log(`    [ProductModel] increaseStock: id=${id}, quantity=${qty} (type: ${typeof qty})`);
+    console.log(`    [ProductModel] increaseStock called: id=${id}, qty=${qty}`);
     
+    // First check if product exists and track_stock status
+    const checkResult = await pool.query(
+      `SELECT id, name, track_stock, stock_qty FROM products WHERE id = $1`,
+      [id]
+    );
+    
+    if (checkResult.rows.length === 0) {
+      console.log(`    ❌ Product not found: ${id}`);
+      throw new Error('Product not found');
+    }
+    
+    const product = checkResult.rows[0];
+    console.log(`    📋 Product found: ${product.name}, track_stock=${product.track_stock}, stock_qty=${product.stock_qty} (type: ${typeof product.stock_qty})`);
+    
+    if (!product.track_stock) {
+      console.log(`    ❌ Product doesn't track stock: ${product.name}`);
+      throw new Error('Product does not track stock');
+    }
+    
+    const newStock = parseFloat(product.stock_qty) + qty;
+    console.log(`    📦 Calculating: ${product.stock_qty} + ${qty} = ${newStock}`);
+    
+    // Use CAST to ensure proper DECIMAL handling in PostgreSQL
     const result = await pool.query(
       `UPDATE products 
-       SET stock_qty = stock_qty + $1 
-       WHERE id = $2 AND track_stock = true 
-       RETURNING id, stock_qty`,
+       SET stock_qty = stock_qty + $1::DECIMAL
+       WHERE id = $2
+       RETURNING id, name, stock_qty`,
       [qty, id]
     );
     
     if (result.rows.length === 0) {
-      throw new Error('Product not found or does not track stock');
+      console.log(`    ❌ Update failed for product: ${id}`);
+      throw new Error('Failed to update stock');
     }
     
-    console.log(`    [ProductModel] increaseStock result: ${JSON.stringify(result.rows[0])}`);
+    const updated = result.rows[0];
+    console.log(`    ✅ Stock updated: ${updated.name}, new stock = ${updated.stock_qty}`);
     
-    return result.rows[0];
+    return updated;
   }
 
   // Delete product

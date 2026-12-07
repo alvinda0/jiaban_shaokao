@@ -189,6 +189,13 @@ class OrderService {
     // Get all items and restore stock
     const items = await OrderModel.getOrderItems(order_id);
     console.log(`📦 Found ${items ? items.length : 0} items to process for stock restoration`);
+    console.log(`📋 Items detail:`, JSON.stringify(items?.map(i => ({ 
+      id: i.id, 
+      product_id: i.product_id, 
+      product_name: i.product_name, 
+      qty: i.qty, 
+      status: i.status 
+    })), null, 2));
     
     if (items && items.length > 0) {
       for (const item of items) {
@@ -204,7 +211,7 @@ class OrderService {
           continue;
         }
 
-        console.log(`\n   📦 Restoring: ${item.product_name}, Qty: ${item.qty}`);
+        console.log(`\n   📦 Processing item: ${item.product_name}, Qty: ${item.qty}, Product_ID: ${item.product_id}`);
         
         const product = await ProductModel.findById(item.product_id);
         
@@ -213,13 +220,16 @@ class OrderService {
           continue;
         }
 
+        console.log(`   ✅ Product loaded: ${product.name}, track_stock: ${product.track_stock}, current_stock: ${product.stock_qty}`);
+
         if (!product.track_stock) {
           console.log(`   ⏭️  Product doesn't track stock: ${product.name}`);
           continue;
         }
 
         try {
-          console.log(`   Before: ${product.name} stock = ${product.stock_qty}`);
+          console.log(`   📦 Before: ${product.name} stock = ${product.stock_qty}`);
+          console.log(`   📦 Attempting to increase by: ${item.qty}`);
           
           const result = await ProductModel.increaseStock(item.product_id, item.qty);
           
@@ -869,36 +879,46 @@ class OrderService {
     console.log('📝 Is Merge:', isMerge);
     console.log('📝 Is Payment:', isPayment);
     
-    // Get all order items (excluding void)
+    // Get order to check status
+    const order = await OrderModel.findById(order_id);
+    console.log('📝 Order Status:', order.status);
+    const isVoidOrder = order.status === 'void';
+    console.log('📝 Is Void Order:', isVoidOrder);
+    
+    // Get all order items
     const items = await OrderModel.getOrderItems(order_id);
-    const activeItems = items.filter((i) => i.status !== 'void');
+    
+    // For void orders, use ALL items (including void) to calculate original subtotal
+    const itemsToUse = isVoidOrder ? items : items.filter((i) => i.status !== 'void');
 
     // Calculate subtotal (sum of all non-complimentary items)
     let subtotal = 0;
-    for (const item of activeItems) {
+    for (const item of itemsToUse) {
       if (!item.is_complimentary) {
         subtotal += parseFloat(item.line_total) || 0;
       }
     }
     
+    // For void orders, negate the subtotal to show it reduces revenue
+    if (isVoidOrder && subtotal > 0) {
+      subtotal = -subtotal;
+    }
+    
     // Round subtotal to avoid decimal issues
     subtotal = Math.round(subtotal);
-
-    // Get order to check for voucher
-    const order = await OrderModel.findById(order_id);
     
     console.log('📊 Subtotal:', subtotal);
     console.log('🎫 Order source:', order.source);
     console.log('📝 Order notes:', order.notes);
     console.log('📝 Notes includes "Voucher:"?', order.notes?.includes('Voucher:'));
     
-    // Check if voucher exists in notes
-    if (order.notes && order.notes.includes('Voucher:') && subtotal > 0) {
+        // Check if voucher exists in notes
+    if (order.notes && order.notes.includes('Voucher:') && Math.abs(subtotal) > 0) {
       console.log('🎫🎫🎫 VOUCHER FOUND IN NOTES 🎫🎫🎫');
       const voucherMatch = order.notes.match(/Voucher:\s*([A-Z0-9]+)/i);
       console.log('🔍 Regex match result:', voucherMatch);
       console.log('🔍 Notes:', order.notes);
-      console.log('🔍 Order items for cart:', JSON.stringify(activeItems.map(i => ({
+      console.log('🔍 Order items for cart:', JSON.stringify(itemsToUse.map(i => ({
         product_id: i.product_id,
         category_id: i.category_id,
         qty: i.qty,
@@ -921,8 +941,8 @@ class OrderService {
         
         // Prepare cartData for validation (used for both first time and recalculation)
         const cartData = {
-          subtotal,
-          items: activeItems.map(item => ({
+          subtotal: Math.abs(subtotal), // Use absolute value for voucher validation
+          items: itemsToUse.map(item => ({
             product_id: item.product_id,
             category_id: item.category_id,
             quantity: item.qty,
@@ -1089,7 +1109,7 @@ class OrderService {
     const grand_total_raw = subtotal - discount_total + service_charge_total + tax_total;
 
     // Apply rounding
-    const grand_total = Math.round(grand_total_raw);
+    let grand_total = Math.round(grand_total_raw);
     const rounding = grand_total - grand_total_raw;
 
     // Get current paid amount

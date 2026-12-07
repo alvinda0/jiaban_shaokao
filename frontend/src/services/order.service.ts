@@ -124,6 +124,36 @@ export const voidOrder = async (
   return res.data;
 };
 
+// Cancel full order (with PIN)
+export const cancelFullOrder = async (
+  storeId: string,
+  orderId: string,
+  reason: string,
+  pin: string
+): Promise<ApiResponse<OrderDetails>> => {
+  const res = await api.post<ApiResponse<OrderDetails>>(
+    `/stores/${storeId}/pin/orders/${orderId}/cancel-full`,
+    { reason, pin }
+  );
+  return res.data;
+};
+
+// Cancel single item (with PIN and optional quantity)
+export const cancelOrderItem = async (
+  storeId: string,
+  orderId: string,
+  itemId: string,
+  reason: string,
+  pin: string,
+  quantity?: number
+): Promise<ApiResponse<OrderItem>> => {
+  const res = await api.post<ApiResponse<OrderItem>>(
+    `/stores/${storeId}/pin/orders/${orderId}/items/${itemId}/cancel/qty`,
+    { reason, pin, quantity }
+  );
+  return res.data;
+};
+
 // Update order status (Protected)
 export const updateOrderStatus = async (
   storeId: string,

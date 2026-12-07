@@ -12,6 +12,7 @@ interface OrderListProps {
   onTransferTable?: (order: Order) => void; // Transfer to another table
   onTransferItem?: (order: Order) => void; // Transfer item to another order
   onMergeOrder?: (order: Order) => void; // Merge orders
+  onVoidOrder?: (order: Order) => void; // Void entire order
   onPayment?: (orderId: string, data: any) => void;
   onViewSplitBills?: (order: Order) => void;
   onGetOrderDetails?: (orderId: string) => Promise<any>; // To fetch discount details
@@ -31,6 +32,7 @@ interface OrderListProps {
   pageSize?: number;
   onPageChange?: (page: number) => void;
   onPageSizeChange?: (size: number) => void;
+  onVoidOrderClick?: (order: Order) => void; // Open void confirmation modal
 }
 
 export const OrderList = ({ 
@@ -52,7 +54,8 @@ export const OrderList = ({
   totalOrders = 0,
   pageSize = 10,
   onPageChange,
-  onPageSizeChange
+  onPageSizeChange,
+  onVoidOrderClick
 }: OrderListProps) => {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -473,6 +476,20 @@ export const OrderList = ({
                         title="Gabung dengan pesanan lain"
                       >
                         Gabung
+                      </button>
+                    )}
+
+                    {/* Void button */}
+                    {((order.status === 'pending' || order.status === 'processing') && onVoidOrderClick) && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onVoidOrderClick(order);
+                        }}
+                        className={styles.voidBtn}
+                        title="Batalkan seluruh pesanan ini"
+                      >
+                        Void
                       </button>
                     )}
                   </div>

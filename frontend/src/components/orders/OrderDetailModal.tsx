@@ -6,9 +6,11 @@ interface OrderDetailModalProps {
   isOpen: boolean;
   order: OrderDetails | null;
   onClose: () => void;
+  onVoidItem?: (itemId: string) => void;
+  onVoidQty?: (itemId: string) => void;
 }
 
-export function OrderDetailModal({ isOpen, order, onClose }: OrderDetailModalProps) {
+export function OrderDetailModal({ isOpen, order, onClose, onVoidItem, onVoidQty }: OrderDetailModalProps) {
   if (!isOpen || !order) return null;
 
   const formatCurrency = (amount: number) => {
@@ -216,8 +218,33 @@ export function OrderDetailModal({ isOpen, order, onClose }: OrderDetailModalPro
                         )}
                         <div className={styles.itemQty}>Qty: {item.qty}</div>
                       </div>
-                      <div className={styles.itemPrice}>
-                        {formatCurrency(item.line_total)}
+                      <div className={styles.itemPriceAction}>
+                        <div className={styles.itemPrice}>
+                          {formatCurrency(item.line_total)}
+                        </div>
+                        {/* Void buttons for pending/processing orders */}
+                        {(order.status === 'pending' || order.status === 'processing') && (
+                          <div className={styles.itemActions}>
+                            {onVoidItem && (
+                              <button
+                                onClick={() => onVoidItem(item.id)}
+                                className={styles.voidItemBtn}
+                                title="Void seluruh item ini"
+                              >
+                                Void
+                              </button>
+                            )}
+                            {onVoidQty && (
+                              <button
+                                onClick={() => onVoidQty(item.id)}
+                                className={styles.voidQtyBtn}
+                                title="Void sebagian qty item ini"
+                              >
+                                Void Qty
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}

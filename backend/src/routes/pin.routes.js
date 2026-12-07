@@ -9,13 +9,41 @@ router.use(authenticate, authorize(['superuser', 'captain', 'admin']), checkStor
 // Verify PIN
 router.post('/', pinController.verifyPin);
 
-// Cancel full order
-router.post('/orders/:id/cancel-full', pinController.cancelFullOrder);
+// Cancel endpoints (CAPTAIN ONLY - requires PIN)
+router.post('/orders/:id/cancel-full', (req, res, next) => {
+  if (req.user?.role !== 'captain') {
+    return res.status(403).json({ success: false, message: 'Only CAPTAIN can cancel orders' });
+  }
+  next();
+}, pinController.cancelFullOrder);
 
-// Cancel single item
-router.post('/orders/:id/items/:itemId/cancel', pinController.cancelOrderItem);
+// Cancel item endpoint (direct cancel)
+router.post('/orders/:id/items/:item_id/cancel', (req, res, next) => {
+  // Map URL params to expected names
+  req.params.itemId = req.params.item_id;
+  if (req.user?.role !== 'captain') {
+    return res.status(403).json({ success: false, message: 'Only CAPTAIN can cancel items' });
+  }
+  next();
+}, pinController.cancelOrderItem);
 
-// Reduce item quantity
-router.post('/orders/:id/items/:itemId/reduce-qty', pinController.reduceItemQty);
+router.post('/orders/:id/items/:item_id/cancel/qty', (req, res, next) => {
+  // Map URL params to expected names
+  req.params.itemId = req.params.item_id;
+  if (req.user?.role !== 'captain') {
+    return res.status(403).json({ success: false, message: 'Only CAPTAIN can cancel items' });
+  }
+  next();
+}, pinController.cancelOrderItem);
+
+// Reduce item qty endpoint
+router.post('/orders/:id/items/:item_id/reduce-qty', (req, res, next) => {
+  // Map URL params to expected names
+  req.params.itemId = req.params.item_id;
+  if (req.user?.role !== 'captain') {
+    return res.status(403).json({ success: false, message: 'Only CAPTAIN can reduce item qty' });
+  }
+  next();
+}, pinController.reduceItemQty);
 
 module.exports = router;

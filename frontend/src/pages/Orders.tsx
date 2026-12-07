@@ -17,6 +17,7 @@ import { SplitBillModal } from '@/components/orders/SplitBillModal';
 import { ViewSplitBillsModal } from '@/components/orders/ViewSplitBillsModal';
 import { PaymentModal } from '@/components/orders/PaymentModal';
 import { SalesReportModal } from '@/components/orders/SalesReportModal';
+import { VoidOrderModal } from '@/components/orders/VoidOrderModal';
 import * as orderService from '@/services/order.service';
 import * as voucherService from '@/services/voucher.service';
 import type { Order, OrderDetails } from '@/types/order';
@@ -55,6 +56,11 @@ export default function Orders() {
   const [splitBillOrder, setSplitBillOrder] = useState<OrderDetails | null>(null);
   const [showViewSplitBillsModal, setShowViewSplitBillsModal] = useState(false);
   const [viewSplitBillsOrder, setViewSplitBillsOrder] = useState<OrderDetails | null>(null);
+  
+  // Void order modal
+  const [showVoidOrderModal, setShowVoidOrderModal] = useState(false);
+  const [voidOrderData, setVoidOrderData] = useState<OrderDetails | null>(null);
+  const [isVoidingOrder, setIsVoidingOrder] = useState(false);
   
   // Payment modal for split bills
   const [showBillPaymentModal, setShowBillPaymentModal] = useState(false);
@@ -765,6 +771,62 @@ export default function Orders() {
     }
   };
 
+  // Open void modal
+  const handleShowVoidOrder = async (order: Order) => {
+    if (!currentStoreId) return;
+
+    try {
+      // Load full order details
+      const response = await orderService.getOrderDetailsAdmin(currentStoreId, order.id);
+      setVoidOrderData(response.data);
+      setShowVoidOrderModal(true);
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Gagal memuat detail order');
+    }
+  };
+
+  // Handle void order confirmation
+  const handleVoidOrderConfirm = async (
+    reason: string,
+    pin: string,
+    voidType: 'entire' | 'item',
+    itemId?: string,
+    newQty?: number
+  ) => {
+    if (!currentStoreId || !voidOrderData) return;
+
+    try {
+      setIsVoidingOrder(true);
+
+      if (voidType === 'entire') {
+        // Cancel entire order
+        await orderService.cancelFullOrder(currentStoreId, voidOrderData.id, reason, pin);
+        toast.success('Pesanan berhasil di-cancel!');
+      } else if (voidType === 'item' && itemId) {
+        // Cancel specific item qty
+        await orderService.cancelOrderItem(currentStoreId, voidOrderData.id, itemId, reason, pin, newQty);
+        toast.success('Item berhasil di-cancel!');
+      }
+
+      setShowVoidOrderModal(false);
+      setVoidOrderData(null);
+      
+      // Reload orders and details
+      await loadOrders();
+      if (selectedOrderId === voidOrderData.id) {
+        await loadOrderDetails(voidOrderData.id);
+      }
+      
+      // Invalidate products query to refresh stock
+      queryClient.invalidateQueries({ queryKey: ['products', currentStoreId] });
+    } catch (error: any) {
+      console.error('Cancel order error:', error);
+      toast.error(error.response?.data?.message || 'Gagal mem-cancel pesanan');
+    } finally {
+      setIsVoidingOrder(false);
+    }
+  };
+
   // Load orders on mount and filter change
   useEffect(() => {
     setCurrentPage(1); // Reset to page 1 on filter change
@@ -920,6 +982,7 @@ export default function Orders() {
                     const response = await orderService.getOrderDetailsAdmin(currentStoreId, orderId);
                     return response.data;
                   }}
+                  onVoidOrderClick={handleShowVoidOrder}
                   selectedOrderId={selectedOrderId || undefined}
                   availablePromos={availableVouchers}
                   currentPage={currentPage}
@@ -972,6 +1035,24 @@ export default function Orders() {
           setShowDetailModal(false);
           setDetailOrder(null);
           setSelectedOrderId(null);
+        }}
+        onVoidItem={(_itemId) => {
+          if (!detailOrder) return;
+          setVoidOrderData(detailOrder);
+          setShowDetailModal(false);
+          // Open void modal with item pre-selected
+          setTimeout(() => {
+            setShowVoidOrderModal(true);
+          }, 100);
+        }}
+        onVoidQty={(_itemId) => {
+          if (!detailOrder) return;
+          setVoidOrderData(detailOrder);
+          setShowDetailModal(false);
+          // Open void modal with item pre-selected for qty void
+          setTimeout(() => {
+            setShowVoidOrderModal(true);
+          }, 100);
         }}
       />
 
@@ -1079,6 +1160,18 @@ export default function Orders() {
           onClose={() => setShowSalesReportModal(false)}
         />
       )}
+
+      {/* Void Order Modal */}
+      <VoidOrderModal
+        isOpen={showVoidOrderModal}
+        order={voidOrderData}
+        isLoading={isVoidingOrder}
+        onClose={() => {
+          setShowVoidOrderModal(false);
+          setVoidOrderData(null);
+        }}
+        onConfirm={handleVoidOrderConfirm}
+      />
     </div>
   );
 }
