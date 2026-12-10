@@ -3,7 +3,7 @@ const router = express.Router({ mergeParams: true }); // mergeParams untuk akses
 const { getByStore, getById, create, update, regenerateQr, remove } = require('../controllers/table.controller');
 const { authenticate, authorize, checkStoreAccess } = require('../middlewares/auth.middleware');
 
-router.use(authenticate, authorize(['superuser', 'admin', 'captain', 'kitchen']), checkStoreAccess);
+router.use(authenticate, authorize(['superuser', 'admin', 'captain', 'kitchen', 'owner']), checkStoreAccess);
 
 router.get('/',                      getByStore);
 router.get('/:id',                   getById);

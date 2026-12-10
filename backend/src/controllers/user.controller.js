@@ -8,10 +8,18 @@ const getRoles = async (req, res) => {
     const { role } = req.user;
     const roles = await RoleModel.findAll();
     
-    // Non-superuser tidak bisa melihat role superuser
-    const filteredRoles = role === 'superuser' 
-      ? roles 
-      : roles.filter(r => r.name !== 'superuser');
+    let filteredRoles = roles;
+    
+    if (role === 'superuser') {
+      // Superuser sees all roles
+      filteredRoles = roles;
+    } else if (role === 'owner') {
+      // Owner can create admin, captain, kitchen, cashier (not superuser, not owner)
+      filteredRoles = roles.filter(r => !['superuser', 'owner'].includes(r.name));
+    } else {
+      // Other roles (admin, captain, etc) cannot see superuser
+      filteredRoles = roles.filter(r => r.name !== 'superuser');
+    }
     
     return success(res, filteredRoles, 'Roles retrieved');
   } catch (err) {
@@ -23,15 +31,24 @@ const getRoles = async (req, res) => {
 // GET /api/users - Get all users or users by store
 const getAll = async (req, res) => {
   try {
-    const { role, store_id } = req.user;
+    const { role, store_id, id: userId } = req.user;
+    
+    console.log('getAll called:', { role, store_id, userId });
     
     let users;
     if (role === 'superuser') {
+      // Superuser sees all users
       users = await UserService.getAllUsers();
+    } else if (role === 'owner') {
+      // Owner sees users from their assigned stores only
+      console.log('Fetching users for owner:', userId);
+      users = await UserService.getUsersByOwner(userId);
     } else {
-      // Non-superuser only sees users from their store
+      // Non-superuser, non-owner only sees users from their store
       users = await UserService.getUsersByStore(store_id);
     }
+    
+    console.log('getAll returning users:', users.length);
     
     // Remove passwords from all users
     const usersWithoutPasswords = users.map(user => {
@@ -173,6 +190,107 @@ const updatePin = async (req, res) => {
   }
 };
 
+// GET /api/users/:id/stores - Get stores accessible by user (for owner)
+const getUserStores = async (req, res) => {
+  try {
+    const { id: userId } = req.params;
+    const { role } = req.user;
+    const UserModel = require('../models/user.model');
+
+    // Get user to check their role
+    const user = await UserService.getUserById(userId);
+    
+    if (!user) {
+      return error(res, 'User not found', 404);
+    }
+
+    // Only superuser and owner can have multiple stores
+    if (user.role_name !== 'owner' && user.role_name !== 'superuser') {
+      return error(res, 'User is not an owner or superuser', 400);
+    }
+
+    const stores = await UserModel.getAccessibleStores(userId, user.role_name, user.store_id);
+    return success(res, stores, 'User stores retrieved');
+  } catch (err) {
+    console.error(err);
+    return error(res, err.message || 'Internal Server Error', err.status || 500);
+  }
+};
+
+// POST /api/users/:id/stores/:storeId - Add store access for owner
+const addStoreAccess = async (req, res) => {
+  try {
+    const { id: userId, storeId } = req.params;
+    const { role } = req.user;
+    const UserModel = require('../models/user.model');
+
+    // Only superuser can manage store access
+    if (role !== 'superuser') {
+      return error(res, 'Only superuser can manage store access', 403);
+    }
+
+    // Get user to verify they're owner
+    const user = await UserService.getUserById(userId);
+    
+    if (!user) {
+      return error(res, 'User not found', 404);
+    }
+
+    if (user.role_name !== 'owner') {
+      return error(res, 'User is not an owner', 400);
+    }
+
+    // Add store access
+    await UserModel.addStoreAccess(userId, storeId);
+    const stores = await UserModel.getAccessibleStores(userId, 'owner', null);
+    
+    return success(res, stores, 'Store access added', 201);
+  } catch (err) {
+    console.error(err);
+    return error(res, err.message || 'Internal Server Error', err.status || 500);
+  }
+};
+
+// DELETE /api/users/:id/stores/:storeId - Remove store access for owner
+const removeStoreAccess = async (req, res) => {
+  try {
+    const { id: userId, storeId } = req.params;
+    const { role } = req.user;
+    const UserModel = require('../models/user.model');
+
+    // Only superuser can manage store access
+    if (role !== 'superuser') {
+      return error(res, 'Only superuser can manage store access', 403);
+    }
+
+    // Get user to verify they're owner
+    const user = await UserService.getUserById(userId);
+    
+    if (!user) {
+      return error(res, 'User not found', 404);
+    }
+
+    if (user.role_name !== 'owner') {
+      return error(res, 'User is not an owner', 400);
+    }
+
+    // Check owner has at least one store remaining
+    const currentStores = await UserModel.getAccessibleStores(userId, 'owner', null);
+    if (currentStores.length <= 1) {
+      return error(res, 'Owner must have at least one store assigned', 400);
+    }
+
+    // Remove store access
+    await UserModel.removeStoreAccess(userId, storeId);
+    const stores = await UserModel.getAccessibleStores(userId, 'owner', null);
+    
+    return success(res, stores, 'Store access removed');
+  } catch (err) {
+    console.error(err);
+    return error(res, err.message || 'Internal Server Error', err.status || 500);
+  }
+};
+
 // DELETE /api/users/:id/pin - Remove user PIN (only superuser)
 const removePin = async (req, res) => {
   try {
@@ -203,4 +321,4 @@ const removePin = async (req, res) => {
   }
 };
 
-module.exports = { getRoles, getAll, getById, create, update, deleteUser, updatePin, removePin };
+module.exports = { getRoles, getAll, getById, create, update, deleteUser, updatePin, removePin, getUserStores, addStoreAccess, removeStoreAccess };

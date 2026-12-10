@@ -4,7 +4,7 @@ const categoryController = require('../controllers/category.controller');
 const { authenticate, authorize, checkStoreAccess } = require('../middlewares/auth.middleware');
 
 // Authenticate, authorize, and check store access
-router.use(authenticate, authorize(['superuser', 'admin', 'captain', 'kitchen']), checkStoreAccess);
+router.use(authenticate, authorize(['superuser', 'admin', 'captain', 'kitchen', 'owner']), checkStoreAccess);
 
 router.get('/', categoryController.getByStore);
 router.get('/parents', categoryController.getParents);

@@ -3,7 +3,7 @@ const router = express.Router();
 const VariantController = require('../controllers/variant.controller');
 const { authenticate, authorize } = require('../middlewares/auth.middleware');
 
-router.use(authenticate, authorize(['superuser', 'admin', 'captain', 'kitchen']));
+router.use(authenticate, authorize(['superuser', 'admin', 'captain', 'kitchen', 'owner']));
 router.post('/products/:productId/variants', VariantController.createVariantGroup);
 router.get('/products/:productId/variants', VariantController.getProductVariants);
 router.delete('/products/:productId/variants', VariantController.deleteProductVariants);

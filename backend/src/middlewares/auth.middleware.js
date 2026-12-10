@@ -52,17 +52,21 @@ const authorize = (...allowedRoles) => {
 };
 
 // Check if user has access to specific store
-// Superuser can access all stores, admin/captain/kitchen can only access their own store
-const checkStoreAccess = (req, res, next) => {
-  const { role, store_id: userStoreId } = req.user;
+// Superuser can access all stores
+// Owner can access multiple stores (via user_stores table)
+// Admin/captain/kitchen can only access their own store
+const checkStoreAccess = async (req, res, next) => {
+  const { role, store_id: userStoreId, id: userId } = req.user;
   // Handle both :id and :storeId parameter names
   const requestedStoreId = req.params.storeId || req.params.id || req.body.store_id;
 
   console.log('🏪 Store access check:', {
     userRole: role,
     userStoreId,
+    userId,
     requestedStoreId,
-    isSuperuser: role === 'superuser'
+    isSuperuser: role === 'superuser',
+    isOwner: role === 'owner'
   });
 
   // Superuser can access all stores
@@ -70,7 +74,27 @@ const checkStoreAccess = (req, res, next) => {
     return next();
   }
 
-  // Non-superuser must have a store_id
+  // Owner can access multiple stores (check via user_stores table)
+  if (role === 'owner') {
+    if (!requestedStoreId) {
+      // If no specific store requested, owner can proceed
+      return next();
+    }
+
+    const UserModel = require('../models/user.model');
+    const hasAccess = await UserModel.ownerHasStoreAccess(userId, requestedStoreId);
+
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        message: 'You do not have access to this store'
+      });
+    }
+
+    return next();
+  }
+
+  // Non-superuser, non-owner must have a store_id
   if (!userStoreId) {
     return res.status(403).json({
       success: false,
@@ -78,7 +102,7 @@ const checkStoreAccess = (req, res, next) => {
     });
   }
 
-  // Non-superuser can only access their own store
+  // Non-superuser, non-owner can only access their own store
   if (requestedStoreId && requestedStoreId !== userStoreId) {
     return res.status(403).json({
       success: false,

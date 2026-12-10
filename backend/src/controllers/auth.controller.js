@@ -106,6 +106,17 @@ const me = async (req, res) => {
     // Don't return password
     const { password, ...userData } = user;
     
+    // Get owner stores jika role owner
+    let stores = null;
+    if (userData.role_name === 'owner') {
+      try {
+        stores = await UserModel.getOwnerStores(userData.id);
+      } catch (err) {
+        console.error('Failed to fetch owner stores:', err);
+        stores = [];
+      }
+    }
+    
     // Format response with store info
     const response = {
       id: userData.id,
@@ -116,13 +127,16 @@ const me = async (req, res) => {
       store_id: userData.store_id,
       is_active: userData.is_active,
       created_at: userData.created_at,
+      // Single store untuk non-owner roles
       store: userData.store_id ? {
         name: userData.store_name,
         address: userData.address,
         phone: userData.phone,
         is_active: userData.store_is_active,
         logo_url: userData.logo_url
-      } : null
+      } : null,
+      // Multiple stores untuk owner role
+      stores: userData.role_name === 'owner' ? (stores || []) : undefined
     };
     
     return success(res, response, 'Authenticated user');

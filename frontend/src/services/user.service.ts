@@ -9,6 +9,7 @@ export interface User {
   role_name: string
   store_id: string | null
   store_name?: string | null
+  owner_stores?: string | null
   is_active: number
   created_at: string
 }
@@ -54,5 +55,20 @@ export const updateUser = async (id: string, payload: Partial<UserPayload>) => {
 
 export const deleteUser = async (id: string) => {
   const res = await api.delete<ApiResponse<null>>(`/users/${id}`)
+  return res.data
+}
+
+export const addStoreToOwner = async (userId: string, storeId: string) => {
+  const res = await api.post<ApiResponse<any>>(`/users/${userId}/stores/${storeId}`)
+  return res.data
+}
+
+export const removeStoreFromOwner = async (userId: string, storeId: string) => {
+  const res = await api.delete<ApiResponse<any>>(`/users/${userId}/stores/${storeId}`)
+  return res.data
+}
+
+export const getOwnerStores = async (userId: string) => {
+  const res = await api.get<ApiResponse<any[]>>(`/users/${userId}/stores`)
   return res.data
 }

@@ -64,8 +64,8 @@ export default function Header() {
         {/* Page Title */}
         <h1 className={styles.pageTitle}>{pageTitle}</h1>
         
-        {/* Store Selector — superuser only */}
-        {role === 'superuser' && (
+        {/* Store Selector — superuser and owner */}
+        {(role === 'superuser' || role === 'owner') && (
           <div className={styles.storeSelectorWrapper}>
             <StoreSelector />
           </div>

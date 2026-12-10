@@ -3,8 +3,8 @@ const router = express.Router({ mergeParams: true });
 const pinController = require('../controllers/pin.controller');
 const { authenticate, authorize, checkStoreAccess } = require('../middlewares/auth.middleware');
 
-// All PIN routes require authentication and captain/superuser role
-router.use(authenticate, authorize(['superuser', 'captain', 'admin']), checkStoreAccess);
+// All PIN routes require authentication and captain/superuser/owner role
+router.use(authenticate, authorize(['superuser', 'captain', 'admin', 'owner']), checkStoreAccess);
 
 // Verify PIN
 router.post('/', pinController.verifyPin);

@@ -12,18 +12,18 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { label: 'Dashboard',  path: '/dashboard', icon: '📊', roles: ['superuser', 'admin', 'captain', 'kitchen'] },
+  { label: 'Dashboard',  path: '/dashboard', icon: '📊', roles: ['superuser', 'admin', 'captain', 'kitchen', 'owner'] },
   { label: 'Stores',     path: '/stores',    icon: '🏪', roles: ['superuser'] },
-  { label: 'Users',      path: '/users',     icon: '👥', roles: ['superuser'] },
-  { label: 'Meja',       path: '/tables',    icon: '🪑', roles: ['superuser', 'admin', 'captain'] },
-  { label: 'Kategori',   path: '/categories',icon: '🗂️', roles: ['superuser', 'admin', 'captain'] },
-  { label: 'Produk',     path: '/products',  icon: '🍽️', roles: ['superuser', 'admin', 'captain'] },
-  { label: 'Pajak',      path: '/taxes',     icon: '💰', roles: ['superuser', 'admin', 'captain'] },
-  { label: 'Orders',     path: '/orders',    icon: '🧾', roles: ['superuser', 'admin', 'captain'] },
+  { label: 'Users',      path: '/users',     icon: '👥', roles: ['superuser', 'owner'] },
+  { label: 'Meja',       path: '/tables',    icon: '🪑', roles: ['superuser', 'admin', 'captain', 'owner'] },
+  { label: 'Kategori',   path: '/categories',icon: '🗂️', roles: ['superuser', 'admin', 'captain', 'owner'] },
+  { label: 'Produk',     path: '/products',  icon: '🍽️', roles: ['superuser', 'admin', 'captain', 'owner'] },
+  { label: 'Pajak',      path: '/taxes',     icon: '💰', roles: ['superuser', 'admin', 'captain', 'owner'] },
+  { label: 'Orders',     path: '/orders',    icon: '🧾', roles: ['superuser', 'admin', 'captain', 'owner'] },
   { label: 'Kitchen',    path: '/kitchen',   icon: '👨‍🍳', roles: ['kitchen'] },
-  { label: 'Voucher',    path: '/vouchers',  icon: '🎟️', roles: ['superuser', 'admin', 'captain'] },
-  { label: 'Laporan',    path: '/reports',   icon: '💹', roles: ['superuser', 'admin', 'captain'] },
-  { label: 'Audit Logs', path: '/audit-logs', icon: '🔍', roles: ['superuser', 'owner'] },
+  { label: 'Voucher',    path: '/vouchers',  icon: '🎟️', roles: ['superuser', 'admin', 'captain', 'owner'] },
+  { label: 'Laporan',    path: '/reports',   icon: '💹', roles: ['superuser', 'admin', 'captain', 'owner'] },
+  { label: 'Audit Logs', path: '/audit-logs', icon: '🔍', roles: ['superuser'] },
 ]
 
 export default function Sidebar() {

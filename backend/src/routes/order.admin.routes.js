@@ -5,7 +5,7 @@ const pinController = require('../controllers/pin.controller');
 const { authenticate, authorize, checkStoreAccess } = require('../middlewares/auth.middleware');
 
 // Global middleware for all order routes
-router.use(authenticate, authorize(['superuser', 'admin', 'captain', 'cashier']), checkStoreAccess);
+router.use(authenticate, authorize(['superuser', 'admin', 'captain', 'cashier', 'owner']), checkStoreAccess);
 
 // Standard order routes (accessible to all authorized roles)
 router.get('/', orderController.getAllOrders);

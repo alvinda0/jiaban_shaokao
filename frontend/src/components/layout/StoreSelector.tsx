@@ -6,7 +6,7 @@ import type { Store } from '@/types'
 import styles from './StoreSelector.module.css'
 
 export default function StoreSelector() {
-  const { activeStore, setActiveStore, setCurrentStoreId } = useAuthStore()
+  const { activeStore, setActiveStore, setCurrentStoreId, user } = useAuthStore()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -16,6 +16,14 @@ export default function StoreSelector() {
   })
 
   const stores: Store[] = data?.data ?? []
+  
+  // Get owner stores dari auth/me response jika ada
+  const ownerStores: Store[] = (user as any)?.stores ?? []
+  
+  // Determine which stores to show based on role
+  const displayStores = user?.role === 'owner' || user?.role_name === 'owner' 
+    ? ownerStores 
+    : stores
 
   // Tutup dropdown klik di luar
   useEffect(() => {
@@ -58,30 +66,33 @@ export default function StoreSelector() {
 
       {open && (
         <div className={styles.dropdown}>
-          {/* Semua store */}
-          <button
-            className={`${styles.option} ${!activeStore ? styles.optionActive : ''}`}
-            onClick={handleClear}
-          >
-            <span className={styles.optionIcon}>🌐</span>
-            <span>Semua Store</span>
-            {!activeStore && <span className={styles.check}>✓</span>}
-          </button>
+          {/* Semua store - only for superuser and admin */}
+          {user?.role !== 'owner' && user?.role_name !== 'owner' && (
+            <>
+              <button
+                className={`${styles.option} ${!activeStore ? styles.optionActive : ''}`}
+                onClick={handleClear}
+              >
+                <span className={styles.optionIcon}>🌐</span>
+                <span>Semua Store</span>
+                {!activeStore && <span className={styles.check}>✓</span>}
+              </button>
+              <div className={styles.divider} />
+            </>
+          )}
 
-          <div className={styles.divider} />
-
-          {stores.length === 0 && (
+          {displayStores.length === 0 && (
             <p className={styles.empty}>Belum ada store</p>
           )}
 
-          {stores.map(store => (
+          {displayStores.map(store => (
             <button
               key={store.id}
               className={`${styles.option} ${activeStore?.id === store.id ? styles.optionActive : ''}`}
               onClick={() => handleSelect(store)}
             >
-              {store.logo
-                ? <img src={store.logo} alt="" className={styles.storeLogo} />
+              {store.logo || (store as any).logo_url
+                ? <img src={store.logo || (store as any).logo_url} alt="" className={styles.storeLogo} />
                 : <span className={styles.optionIcon}>🏪</span>
               }
               <div className={styles.storeInfo}>

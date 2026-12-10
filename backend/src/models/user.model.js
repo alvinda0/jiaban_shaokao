@@ -33,6 +33,90 @@ class UserModel {
   }
 
   /**
+   * Find all stores accessible by user (for owner role with multiple stores)
+   */
+  static async getAccessibleStores(userId, userRole, userStoreId) {
+    // Superuser dapat akses semua store
+    if (userRole === 'superuser') {
+      const result = await pool.query('SELECT * FROM stores WHERE is_active = true ORDER BY name');
+      return result.rows;
+    }
+
+    // Owner dapat akses multiple stores via user_stores
+    if (userRole === 'owner') {
+      const result = await pool.query(
+        `SELECT s.* FROM stores s
+         JOIN user_stores us ON s.id = us.store_id
+         WHERE us.user_id = $1 AND s.is_active = true
+         ORDER BY s.name`,
+        [userId]
+      );
+      return result.rows;
+    }
+
+    // Other roles (admin, captain, kitchen) hanya punya 1 store
+    if (userStoreId) {
+      const result = await pool.query(
+        'SELECT * FROM stores WHERE id = $1 AND is_active = true',
+        [userStoreId]
+      );
+      return result.rows;
+    }
+
+    return [];
+  }
+
+  /**
+   * Check if owner has access to specific store
+   */
+  static async ownerHasStoreAccess(userId, storeId) {
+    const result = await pool.query(
+      `SELECT 1 FROM user_stores
+       WHERE user_id = $1 AND store_id = $2`,
+      [userId, storeId]
+    );
+    return result.rows.length > 0;
+  }
+
+  /**
+   * Add store access for owner
+   */
+  static async addStoreAccess(userId, storeId) {
+    const result = await pool.query(
+      `INSERT INTO user_stores (user_id, store_id) VALUES ($1, $2)
+       ON CONFLICT (user_id, store_id) DO NOTHING
+       RETURNING *`,
+      [userId, storeId]
+    );
+    return result.rows[0] || null;
+  }
+
+  /**
+   * Remove store access for owner
+   */
+  static async removeStoreAccess(userId, storeId) {
+    const result = await pool.query(
+      'DELETE FROM user_stores WHERE user_id = $1 AND store_id = $2',
+      [userId, storeId]
+    );
+    return result;
+  }
+
+  /**
+   * Get all stores for owner
+   */
+  static async getOwnerStores(userId) {
+    const result = await pool.query(
+      `SELECT s.* FROM stores s
+       JOIN user_stores us ON s.id = us.store_id
+       WHERE us.user_id = $1
+       ORDER BY s.name`,
+      [userId]
+    );
+    return result.rows;
+  }
+
+  /**
    * Find all users by store ID
    */
   static async findByStoreId(storeId) {
@@ -49,16 +133,44 @@ class UserModel {
   }
 
   /**
+   * Find all users for owner (from owner's assigned stores)
+   */
+  static async findByOwner(ownerId) {
+    console.log('Fetching users for owner:', ownerId);
+    
+    const result = await pool.query(
+      `SELECT DISTINCT u.id, u.name, u.email, u.store_id, u.is_active, u.created_at,
+              r.name AS role_name,
+              s.name AS store_name
+       FROM users u
+       JOIN roles r ON u.role_id = r.id
+       LEFT JOIN stores s ON u.store_id = s.id
+       WHERE u.store_id IN (
+         SELECT store_id FROM user_stores WHERE user_id = $1
+       )
+       ORDER BY u.created_at DESC`,
+      [ownerId]
+    );
+    
+    console.log('Found users for owner:', result.rows.length, result.rows);
+    return result.rows;
+  }
+
+  /**
    * Find all users (for superuser)
    */
   static async findAll() {
     const result = await pool.query(
       `SELECT u.id, u.name, u.email, u.store_id, u.is_active, u.created_at,
               r.name AS role_name,
-              s.name AS store_name
+              s.name AS store_name,
+              STRING_AGG(DISTINCT s_owner.name, ', ' ORDER BY s_owner.name) AS owner_stores
        FROM users u
        JOIN roles r ON u.role_id = r.id
        LEFT JOIN stores s ON u.store_id = s.id
+       LEFT JOIN user_stores us ON u.id = us.user_id
+       LEFT JOIN stores s_owner ON us.store_id = s_owner.id
+       GROUP BY u.id, u.name, u.email, u.store_id, u.is_active, u.created_at, r.name, s.name
        ORDER BY u.created_at DESC`
     );
     return result.rows;

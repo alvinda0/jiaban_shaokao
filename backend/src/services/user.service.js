@@ -12,6 +12,10 @@ class UserService {
     return await UserModel.findByStoreId(storeId);
   }
 
+  static async getUsersByOwner(ownerId) {
+    return await UserModel.findByOwner(ownerId);
+  }
+
 
   static async getUserById(id) {
     const user = await UserModel.findById(id);
@@ -51,7 +55,9 @@ class UserService {
       store_id: store_id || null
     });
 
-    return await UserModel.findById(result.insertId);
+    // PostgreSQL returns rows array, not insertId
+    const userId = result.id || result.rows?.[0]?.id;
+    return await UserModel.findById(userId);
   }
 
 

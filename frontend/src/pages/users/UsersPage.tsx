@@ -6,6 +6,8 @@ import {
   createUser,
   updateUser,
   deleteUser,
+  addStoreToOwner,
+  getOwnerStores,
   type User,
   type UserPayload,
 } from '@/services/user.service'
@@ -18,6 +20,7 @@ interface FormState {
   password: string
   role_id: string
   store_id: string
+  owner_stores: string[] // Multiple stores for owner role
   is_active: number
 }
 
@@ -27,6 +30,7 @@ const defaultForm: FormState = {
   password: '',
   role_id: '',
   store_id: '',
+  owner_stores: [],
   is_active: 1,
 }
 
@@ -36,6 +40,7 @@ export default function UsersPage() {
   const [editTarget, setEditTarget] = useState<User | null>(null)
   const [form, setForm] = useState<FormState>(defaultForm)
   const [confirmDelete, setConfirmDelete] = useState<User | null>(null)
+  const [showPassword, setShowPassword] = useState(false)
 
   const { data: usersData, isLoading } = useQuery({
     queryKey: ['users'],
@@ -58,10 +63,39 @@ export default function UsersPage() {
 
   // Mutations
   const createMutation = useMutation({
-    mutationFn: (payload: UserPayload) => createUser(payload),
+    mutationFn: async (payload: any) => {
+      const { owner_stores, ...userPayload } = payload
+      console.log('Creating user with payload:', userPayload)
+      console.log('Owner stores:', owner_stores)
+      
+      const result = await createUser(userPayload)
+      console.log('User created, result:', result)
+      
+      // If owner role, assign stores after user creation
+      if (owner_stores && owner_stores.length > 0 && result.data?.id) {
+        console.log(`Assigning ${owner_stores.length} stores to owner ${result.data.id}`)
+        for (const storeId of owner_stores) {
+          try {
+            console.log(`Assigning store ${storeId}...`)
+            await addStoreToOwner(result.data.id, storeId)
+            console.log(`Store ${storeId} assigned successfully`)
+          } catch (err) {
+            console.error(`Failed to assign store ${storeId}:`, err)
+            throw err
+          }
+        }
+      } else {
+        console.log('No stores to assign or no user ID returned')
+      }
+      
+      return result
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['users'] })
       closeModal()
+    },
+    onError: (err) => {
+      console.error('Create mutation error:', err)
     },
   })
 
@@ -88,15 +122,35 @@ export default function UsersPage() {
     setModal('create')
   }
 
-  const openEdit = (user: User) => {
+  const openEdit = async (user: User) => {
     setEditTarget(user)
+    
+    // Find role_id from role_name jika tidak ada
+    const roleId = user.role_id || roles.find(r => r.name === user.role_name)?.id || ''
+    
+    // Jika owner, fetch stores yang sudah di-assign
+    let ownerStores: string[] = []
+    if (user.role_name === 'owner') {
+      try {
+        const result = await getOwnerStores(user.id)
+        ownerStores = result.data?.map((s: any) => s.id) ?? []
+        console.log('Loaded owner stores:', ownerStores)
+      } catch (err) {
+        console.error('Failed to load owner stores:', err)
+      }
+    }
+    
+    // Convert is_active to number (1 or 0)
+    const isActive = typeof user.is_active === 'boolean' ? (user.is_active ? 1 : 0) : user.is_active
+    
     setForm({
       name: user.name,
       email: user.email,
       password: '',
-      role_id: user.role_id,
+      role_id: roleId,
       store_id: user.store_id || '',
-      is_active: user.is_active,
+      owner_stores: ownerStores,
+      is_active: isActive,
     })
     setModal('edit')
   }
@@ -105,25 +159,37 @@ export default function UsersPage() {
     setModal(null)
     setEditTarget(null)
     setForm(defaultForm)
+    setShowPassword(false)
   }
 
   const handleSubmit = () => {
     if (modal === 'create') {
+      const selectedRoleObj = roles.find(r => r.id === form.role_id)
+      const isOwner = selectedRoleObj && selectedRoleObj.name === 'owner'
+      
+      console.log('Form data:', form)
+      console.log('Is owner:', isOwner)
+      console.log('Owner stores selected:', form.owner_stores)
+      
       const payload: UserPayload = {
         name: form.name,
         email: form.email,
         password: form.password,
         role_id: form.role_id,
-        store_id: form.store_id || null,
+        store_id: isOwner ? null : (form.store_id || null),
         is_active: form.is_active,
       }
-      createMutation.mutate(payload)
+      
+      // Pass owner_stores separately via mutation context
+      const fullPayload = { ...payload, owner_stores: isOwner ? form.owner_stores : [] }
+      console.log('Full payload to mutate:', fullPayload)
+      createMutation.mutate(fullPayload)
     } else {
       const payload: Partial<UserPayload> = {
         name: form.name,
         email: form.email,
         role_id: form.role_id,
-        store_id: form.store_id || null,
+        store_id: roles.find(r => r.id === form.role_id)?.name === 'owner' ? null : (form.store_id || null),
         is_active: form.is_active,
       }
       // Tambahkan password jika diisi
@@ -168,7 +234,11 @@ export default function UsersPage() {
                 <td>
                   <span className={styles.badge}>{user.role_name}</span>
                 </td>
-                <td>{user.store_name || '—'}</td>
+                <td>
+                  {user.role_name === 'owner' && user.owner_stores
+                    ? user.owner_stores
+                    : user.store_name || '—'}
+                </td>
                 <td>
                   <span
                     className={
@@ -248,22 +318,32 @@ export default function UsersPage() {
               <label className={styles.label}>
                 Password {modal === 'edit' ? '(kosongkan jika tidak diubah)' : '*'}
               </label>
-              <input
-                type="password"
-                className={styles.input}
-                placeholder={modal === 'create' ? 'Minimal 6 karakter' : 'Isi untuk ubah password'}
-                value={form.password}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, password: e.target.value }))
-                }
-              />
+              <div className={styles.passwordWrapper}>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  className={styles.input}
+                  placeholder={modal === 'create' ? 'Minimal 6 karakter' : 'Isi untuk ubah password'}
+                  value={form.password}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, password: e.target.value }))
+                  }
+                />
+                <button
+                  type="button"
+                  className={styles.passwordToggle}
+                  onClick={() => setShowPassword(!showPassword)}
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? '👁️' : '👁️‍🗨️'}
+                </button>
+              </div>
 
               <label className={styles.label}>Role *</label>
               <select
                 className={styles.select}
                 value={form.role_id}
                 onChange={(e) =>
-                  setForm((f) => ({ ...f, role_id: e.target.value }))
+                  setForm((f) => ({ ...f, role_id: e.target.value, owner_stores: [] }))
                 }
               >
                 <option value="">-- Pilih Role --</option>
@@ -274,21 +354,69 @@ export default function UsersPage() {
                 ))}
               </select>
 
-              <label className={styles.label}>Store (opsional)</label>
-              <select
-                className={styles.select}
-                value={form.store_id}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, store_id: e.target.value }))
-                }
-              >
-                <option value="">-- Tidak ada (Superuser) --</option>
-                {stores.map((store) => (
-                  <option key={store.id} value={store.id}>
-                    {store.name}
-                  </option>
-                ))}
-              </select>
+              {/* Show store field untuk non-owner roles */}
+              {form.role_id && roles.find(r => r.id === form.role_id)?.name !== 'owner' && (
+                <>
+                  <label className={styles.label}>Store (opsional)</label>
+                  <select
+                    className={styles.select}
+                    value={form.store_id}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, store_id: e.target.value }))
+                    }
+                  >
+                    <option value="">-- Tidak ada (Superuser) --</option>
+                    {stores.map((store) => (
+                      <option key={store.id} value={store.id}>
+                        {store.name}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+
+              {/* Show multi-select stores untuk owner role */}
+              {form.role_id && roles.find(r => r.id === form.role_id)?.name === 'owner' && (
+                <>
+                  <label className={styles.label}>Pilih Store untuk Owner *</label>
+                  <div className={styles.storeCheckboxes}>
+                    {stores.length === 0 ? (
+                      <p style={{ color: '#737373', margin: 0 }}>Tidak ada store tersedia</p>
+                    ) : (
+                      stores.map((store) => (
+                        <label key={store.id} className={styles.checkboxLabel}>
+                          <input
+                            type="checkbox"
+                            checked={form.owner_stores.includes(store.id)}
+                            onChange={(e) => {
+                              console.log(`Store ${store.id} ${e.target.checked ? 'checked' : 'unchecked'}`)
+                              if (e.target.checked) {
+                                setForm((f) => ({
+                                  ...f,
+                                  owner_stores: [...f.owner_stores, store.id],
+                                }))
+                              } else {
+                                setForm((f) => ({
+                                  ...f,
+                                  owner_stores: f.owner_stores.filter(
+                                    (id) => id !== store.id
+                                  ),
+                                }))
+                              }
+                            }}
+                          />
+                          <span className={styles.checkboxText}>{store.name}</span>
+                        </label>
+                      ))
+                    )}
+                  </div>
+                  {form.owner_stores.length === 0 && (
+                    <p className={styles.helperText}>
+                      ⚠️ Pilih minimal 1 store untuk owner
+                    </p>
+                  )}
+                </>
+              )}
 
               {modal === 'edit' && (
                 <div className={styles.toggleContainer}>
@@ -339,6 +467,7 @@ export default function UsersPage() {
                   !form.email ||
                   !form.role_id ||
                   (modal === 'create' && !form.password) ||
+                  (form.role_id && roles.find(r => r.id === form.role_id)?.name === 'owner' && form.owner_stores.length === 0) ||
                   createMutation.isPending ||
                   updateMutation.isPending
                 }

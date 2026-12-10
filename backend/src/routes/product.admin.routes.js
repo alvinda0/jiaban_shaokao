@@ -5,7 +5,7 @@ const { authenticate, authorize, checkStoreAccess } = require('../middlewares/au
 const { uploadProductImage } = require('../middlewares/upload.middleware');
 
 
-router.use(authenticate, authorize(['superuser', 'admin', 'captain', 'kitchen']), checkStoreAccess);
+router.use(authenticate, authorize(['superuser', 'admin', 'captain', 'kitchen', 'owner']), checkStoreAccess);
 router.post('/upload-image', uploadProductImage, productController.uploadImage);
 router.get('/low-stock', productController.getLowStock);
 router.get('/', productController.getByStore);

@@ -414,3 +414,79 @@
   font-size: 13px;
   line-height: 1.5;
 }
+
+/* Store Checkboxes for Owner Role */
+.storeCheckboxes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: #FAFAFA;
+  border-radius: 8px;
+  border: 1px solid #E5E5E5;
+}
+
+.checkboxLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkboxLabel input {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: #EF4444;
+}
+
+.checkboxLabel input:hover {
+  opacity: 0.8;
+}
+
+.checkboxText {
+  font-size: 14px;
+  color: #404040;
+}
+
+.helperText {
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: #FEF3C7;
+  border: 1px solid #FCD34D;
+  border-radius: 6px;
+  color: #92400E;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* Password Input */
+.passwordWrapper {
+  position: relative;
+  display: flex;
+}
+
+.passwordWrapper .input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.passwordToggle {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+
+.passwordToggle:hover {
+  background: #FAFAFA;
+}
+
