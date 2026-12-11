@@ -254,6 +254,38 @@ const uploadImage = async (req, res) => {
   }
 };
 
+const patchQty = async (req, res) => {
+  try {
+    const { storeId, id } = req.params;
+    const user_id = req.user?.id;
+    const { qty } = req.body;
+
+    if (qty === undefined) {
+      return error(res, 'qty is required', 400);
+    }
+
+    if (typeof qty !== 'number' || qty < 0) {
+      return error(res, 'qty must be a non-negative number', 400);
+    }
+
+    const product = await ProductService.patchQty(id, storeId, qty, user_id);
+
+    return success(res, product, 'Product quantity updated');
+  } catch (err) {
+    console.error(err);
+
+    if (err.message === 'Product not found') {
+      return error(res, err.message, 404);
+    }
+
+    if (err.message.includes('required') || err.message.includes('cannot')) {
+      return error(res, err.message, 400);
+    }
+
+    return error(res, err.message || 'Internal Server Error', 500);
+  }
+};
+
 module.exports = {
   getByStore,
   getPublicMenu,
@@ -263,6 +295,7 @@ module.exports = {
   create,
   update,
   adjustStock,
+  patchQty,
   remove,
   uploadImage,
 };

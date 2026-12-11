@@ -11,6 +11,7 @@ import {
 } from '@/services/product.service'
 import { getCategories } from '@/services/category.service'
 import SimpleVariantInput, { type SimpleVariant } from '@/components/SimpleVariantInput'
+import PatchQtyModal from '@/components/PatchQtyModal'
 import styles from './ProductsPage.module.css'
 
 interface FormState {
@@ -67,6 +68,7 @@ export default function ProductsPage() {
   const [editTarget, setEditTarget] = useState<Product | null>(null)
   const [form, setForm] = useState<FormState>(defaultForm)
   const [confirmDelete, setConfirmDelete] = useState<Product | null>(null)
+  const [patchQtyTarget, setPatchQtyTarget] = useState<Product | null>(null)
   const [uploading, setUploading] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('')
@@ -429,7 +431,7 @@ export default function ProductsPage() {
                     Rp {Math.round(p.price).toLocaleString('id-ID')}
                   </div>
 
-                  {p.track_stock === 1 && (
+                  {p.track_stock && (
                     <div className={styles.stock}>
                       <span>Stock:</span>
                       <span
@@ -451,6 +453,13 @@ export default function ProductsPage() {
                       onClick={() => openEdit(p)}
                     >
                       ✏️ Edit
+                    </button>
+                    <button
+                      className={styles.btnInfo}
+                      onClick={() => setPatchQtyTarget(p)}
+                      title="Update qty saja"
+                    >
+                      📤 Update
                     </button>
                     <button
                       className={styles.btnDanger}
@@ -837,6 +846,18 @@ export default function ProductsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Modal Patch Qty */}
+      {patchQtyTarget && (
+        <PatchQtyModal
+          product={patchQtyTarget}
+          storeId={storeId}
+          onClose={() => setPatchQtyTarget(null)}
+          onSuccess={() => {
+            qc.invalidateQueries({ queryKey: ['products', storeId] })
+          }}
+        />
       )}
     </div>
   )

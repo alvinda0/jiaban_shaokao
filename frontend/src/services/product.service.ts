@@ -87,6 +87,11 @@ export const adjustStock = async (
   return res.data
 }
 
+export const patchProductQty = async (storeId: string, id: string, qty: number) => {
+  const res = await api.patch<ApiResponse<Product>>(`${base(storeId)}/${id}/qty`, { qty })
+  return res.data
+}
+
 export const deleteProduct = async (storeId: string, id: string) => {
   const res = await api.delete<ApiResponse<null>>(`${base(storeId)}/${id}`)
   return res.data

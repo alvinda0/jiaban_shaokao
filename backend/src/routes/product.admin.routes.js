@@ -13,6 +13,7 @@ router.get('/:id', productController.getById);
 router.get('/:id/stock-history', productController.getStockHistory);
 router.post('/', productController.create);
 router.put('/:id', productController.update);
+router.patch('/:id/qty', productController.patchQty);
 router.post('/:id/adjust-stock', productController.adjustStock);
 router.delete('/:id', productController.remove);
 

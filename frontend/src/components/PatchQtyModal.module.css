@@ -1,0 +1,220 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal {
+  background: white;
+  border-radius: 8px;
+  padding: 24px;
+  max-width: 400px;
+  width: 90%;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+}
+
+.modalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  gap: 12px;
+}
+
+.modalTitle {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+  color: #1a1a1a;
+}
+
+.btnClose {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: #666;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.btnClose:hover {
+  background: #f0f0f0;
+  color: #1a1a1a;
+}
+
+.section {
+  margin-bottom: 20px;
+}
+
+.label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 500;
+  color: #333;
+  font-size: 14px;
+}
+
+.inputGroup {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: inherit;
+  transition: all 0.2s;
+}
+
+.input:focus {
+  outline: none;
+  border-color: #0066ff;
+  box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.1);
+}
+
+.stockInfo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px;
+  background: #f9f9f9;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.stockInfoItem {
+  display: flex;
+  flex-direction: column;
+}
+
+.stockInfoLabel {
+  color: #666;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+
+.stockInfoValue {
+  color: #1a1a1a;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.stockInfoValue.warning {
+  color: #ff6b35;
+}
+
+.hint {
+  font-size: 12px;
+  color: #999;
+  margin-top: 4px;
+}
+
+.changeInfo {
+  padding: 12px;
+  background: #e8f4f8;
+  border-left: 3px solid #0066ff;
+  border-radius: 4px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+
+.changeInfo.increase {
+  background: #e8f8e8;
+  border-left-color: #22c55e;
+}
+
+.changeInfo.decrease {
+  background: #f8e8e8;
+  border-left-color: #ef4444;
+}
+
+.changeLabel {
+  color: #666;
+  margin-bottom: 4px;
+}
+
+.changeValue {
+  font-weight: 600;
+  color: #1a1a1a;
+  font-size: 16px;
+}
+
+.changeValue.increase {
+  color: #22c55e;
+}
+
+.changeValue.decrease {
+  color: #ef4444;
+}
+
+.errMsg {
+  padding: 10px 12px;
+  background: #fee;
+  color: #c33;
+  border-radius: 4px;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.modalActions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btnSecondary {
+  composes: btn;
+  background: #f0f0f0;
+  color: #1a1a1a;
+}
+
+.btnSecondary:hover:not(:disabled) {
+  background: #e0e0e0;
+}
+
+.btnPrimary {
+  composes: btn;
+  background: #0066ff;
+  color: white;
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: #0052cc;
+}
+
+.btnPrimary:disabled,
+.btnSecondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.loading {
+  text-align: center;
+  padding: 20px;
+  color: #666;
+}

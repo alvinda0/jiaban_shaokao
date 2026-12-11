@@ -287,6 +287,37 @@ class ProductService {
     await ProductModel.remove(id);
     return true;
   }
+
+  static async patchQty(id, store_id, qty, user_id) {
+    const product = await this.getProductById(id, store_id);
+
+    if (!product) {
+      throw new Error('Product not found');
+    }
+
+    if (!product.track_stock) {
+      throw new Error('Stock tracking is not enabled for this product');
+    }
+
+    const oldStock = product.stock_qty || 0;
+    const qty_change = qty - oldStock;
+
+    await ProductModel.updateStock(id, qty);
+
+    if (qty_change !== 0) {
+      await ProductModel.addStockMovement({
+        store_id,
+        product_id: id,
+        type: 'adjustment',
+        qty_change,
+        qty_after: qty,
+        notes: 'Quantity patched',
+        created_by: user_id,
+      });
+    }
+
+    return await ProductModel.findById(id);
+  }
 }
 
 module.exports = ProductService;
