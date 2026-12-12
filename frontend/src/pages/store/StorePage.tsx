@@ -1,3 +1,4 @@
+import React from 'react'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/store/authStore'
@@ -8,6 +9,7 @@ import {
   deleteStore,
   type Store,
 } from '@/services/store.service'
+import TimeInput24 from '@/components/TimeInput24'
 import styles from './StorePage.module.css'
 
 interface FormState {
@@ -301,34 +303,20 @@ export default function StorePage() {
               </select>
 
               <div className={styles.operatingHoursRow}>
-                <div>
-                  <label className={styles.label}>Jam Buka (24 jam)</label>
-                  <div className={styles.timeInputWrapper}>
-                    <input
-                      type="time"
-                      className={styles.timeInput}
-                      value={form.opening_time || '09:00'}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, opening_time: e.target.value }))
-                      }
-                    />
-                    <span className={styles.timeDisplay}>{form.opening_time || '09:00'}</span>
-                  </div>
-                </div>
-                <div>
-                  <label className={styles.label}>Jam Tutup (24 jam)</label>
-                  <div className={styles.timeInputWrapper}>
-                    <input
-                      type="time"
-                      className={styles.timeInput}
-                      value={form.closing_time || '21:00'}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, closing_time: e.target.value }))
-                      }
-                    />
-                    <span className={styles.timeDisplay}>{form.closing_time || '21:00'}</span>
-                  </div>
-                </div>
+                <TimeInput24
+                  label="Jam Buka (24 jam)"
+                  value={form.opening_time || '09:00'}
+                  onChange={(time) =>
+                    setForm((f) => ({ ...f, opening_time: time }))
+                  }
+                />
+                <TimeInput24
+                  label="Jam Tutup (24 jam)"
+                  value={form.closing_time || '21:00'}
+                  onChange={(time) =>
+                    setForm((f) => ({ ...f, closing_time: time }))
+                  }
+                />
               </div>
 
               <label className={styles.label}>Logo Store</label>

@@ -340,19 +340,20 @@
   background: #FFFFFF;
   transition: border-color 0.2s;
   box-sizing: border-box;
+  font-family: 'Courier New', monospace;
   font-variant-numeric: tabular-nums;
 }
 
-/* Force 24-hour format */
-.timeInput[type="time"] {
-  display: flex;
-  justify-content: center;
+/* Force 24-hour format - hide AM/PM */
+.timeInput::-webkit-outer-spin-button,
+.timeInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
+/* Chrome/Safari time input */
 .timeInput[type="time"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
-  border-radius: 4px;
-  margin-right: 2px;
   opacity: 0.6;
   filter: invert(0.3);
 }
@@ -361,16 +362,21 @@
   opacity: 1;
 }
 
+/* Firefox */
+.timeInput[type="time"] {
+  color-scheme: light;
+}
+
 .timeInput:focus {
   outline: none;
   border-color: #EF4444;
 }
 
-.timeDisplay {
-  font-size: 16px;
+.timeHint {
+  font-size: 14px;
   font-weight: 600;
   color: #EF4444;
-  min-width: 50px;
+  min-width: 45px;
   text-align: center;
 }
 

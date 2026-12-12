@@ -1,0 +1,73 @@
+.label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: #404040;
+  margin-bottom: 8px;
+}
+
+.timeContainer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+}
+
+.timeGroup {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  border: 1px solid #374151;
+  border-radius: 8px;
+  padding: 2px;
+  background: #FFFFFF;
+  flex: 1;
+}
+
+.timeInput {
+  width: 50px;
+  padding: 8px 4px;
+  border: none;
+  border-radius: 6px;
+  font-size: 20px;
+  font-weight: 600;
+  text-align: center;
+  color: #000000;
+  background: transparent;
+  transition: background 0.2s;
+  font-family: 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeInput:focus {
+  outline: none;
+  background: #FEE2E2;
+}
+
+/* Remove number input arrows */
+.timeInput::-webkit-outer-spin-button,
+.timeInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.timeInput[type='number'] {
+  -moz-appearance: textfield;
+}
+
+.separator {
+  font-size: 24px;
+  font-weight: 600;
+  color: #000000;
+  line-height: 1;
+}
+
+.timeDisplay {
+  font-size: 18px;
+  font-weight: 700;
+  color: #EF4444;
+  min-width: 60px;
+  text-align: center;
+  font-family: 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+}
