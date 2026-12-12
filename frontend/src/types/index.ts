@@ -38,6 +38,9 @@ export interface Store {
   address: string | null
   phone: string | null
   is_active: number
+  timezone?: string
+  opening_time?: string
+  closing_time?: string
   created_at: string
   updated_at: string
 }

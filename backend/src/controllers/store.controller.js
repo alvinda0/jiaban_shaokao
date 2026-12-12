@@ -38,13 +38,15 @@ const getById = async (req, res) => {
 // POST /api/stores
 const create = async (req, res) => {
   try {
-    const { name, address, phone, logo_url, timezone } = req.body;
+    const { name, address, phone, logo_url, timezone, opening_time, closing_time } = req.body;
     const store = await StoreService.createStore({ 
       name, 
       address, 
       phone, 
       logo_url,
-      timezone
+      timezone,
+      opening_time,
+      closing_time
     });
     return success(res, store, 'Store created', 201);
   } catch (err) {
@@ -57,14 +59,16 @@ const create = async (req, res) => {
 // PUT /api/stores/:id
 const update = async (req, res) => {
   try {
-    const { name, address, phone, logo_url, is_active, timezone } = req.body;
+    const { name, address, phone, logo_url, is_active, timezone, opening_time, closing_time } = req.body;
     const store = await StoreService.updateStore(req.params.id, {
       name,
       address,
       phone,
       logo_url,
       is_active,
-      timezone
+      timezone,
+      opening_time,
+      closing_time
     });
     return success(res, store, 'Store updated');
   } catch (err) {

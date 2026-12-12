@@ -35,10 +35,10 @@ class StoreModel {
   /**
    * Create new store
    */
-  static async create({ name, address, phone, logo_url }) {
+  static async create({ name, address, phone, logo_url, opening_time, closing_time }) {
     const result = await pool.query(
-      'INSERT INTO stores (name, address, phone, logo_url) VALUES ($1, $2, $3, $4) RETURNING *',
-      [name, address || null, phone || null, logo_url || null]
+      'INSERT INTO stores (name, address, phone, logo_url, opening_time, closing_time) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
+      [name, address || null, phone || null, logo_url || null, opening_time || '09:00', closing_time || '21:00']
     );
     return result.rows[0];
   }
@@ -46,7 +46,7 @@ class StoreModel {
   /**
    * Update store
    */
-  static async update(id, { name, address, phone, logo_url, is_active }) {
+  static async update(id, { name, address, phone, logo_url, is_active, opening_time, closing_time }) {
     const fields = [];
     const values = [];
     let paramIndex = 1;
@@ -70,6 +70,14 @@ class StoreModel {
     if (is_active !== undefined) {
       fields.push(`is_active = $${paramIndex++}`);
       values.push(is_active);
+    }
+    if (opening_time !== undefined) {
+      fields.push(`opening_time = $${paramIndex++}`);
+      values.push(opening_time);
+    }
+    if (closing_time !== undefined) {
+      fields.push(`closing_time = $${paramIndex++}`);
+      values.push(closing_time);
     }
 
     if (fields.length === 0) return null;

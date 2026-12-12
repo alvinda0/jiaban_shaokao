@@ -17,6 +17,8 @@ interface FormState {
   logo_url: string
   is_active: number
   timezone?: string
+  opening_time?: string
+  closing_time?: string
 }
 
 const defaultForm: FormState = {
@@ -26,6 +28,8 @@ const defaultForm: FormState = {
   logo_url: '',
   is_active: 1,
   timezone: 'Asia/Jakarta',
+  opening_time: '09:00',
+  closing_time: '21:00',
 }
 
 export default function StorePage() {
@@ -83,6 +87,8 @@ export default function StorePage() {
       logo_url: store.logo_url || '',
       is_active: store.is_active,
       timezone: (store as any).timezone || 'Asia/Jakarta',
+      opening_time: (store as any).opening_time || '09:00',
+      closing_time: (store as any).closing_time || '21:00',
     })
     setModal('edit')
   }
@@ -179,6 +185,11 @@ export default function StorePage() {
             {store.phone && <p className={styles.phone}>📞 {store.phone}</p>}
             {(store as any).timezone && (
               <p className={styles.timezone}>🌍 {(store as any).timezone}</p>
+            )}
+            {((store as any).opening_time || (store as any).closing_time) && (
+              <p className={styles.operatingHours}>
+                🕐 {(store as any).opening_time || '09:00'} - {(store as any).closing_time || '21:00'}
+              </p>
             )}
 
             <div className={styles.cardActions}>
@@ -288,6 +299,31 @@ export default function StorePage() {
                   <option value="Australia/Perth">Perth (UTC+8)</option>
                 </optgroup>
               </select>
+
+              <div className={styles.operatingHoursRow}>
+                <div>
+                  <label className={styles.label}>Jam Buka</label>
+                  <input
+                    type="time"
+                    className={styles.input}
+                    value={form.opening_time || '09:00'}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, opening_time: e.target.value }))
+                    }
+                  />
+                </div>
+                <div>
+                  <label className={styles.label}>Jam Tutup</label>
+                  <input
+                    type="time"
+                    className={styles.input}
+                    value={form.closing_time || '21:00'}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, closing_time: e.target.value }))
+                    }
+                  />
+                </div>
+              </div>
 
               <label className={styles.label}>Logo Store</label>
               <div className={styles.logoUpload}>

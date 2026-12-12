@@ -22,7 +22,7 @@ class StoreService {
 
  
   static async createStore(storeData) {
-    const { name, address, phone, logo_url, timezone } = storeData;
+    const { name, address, phone, logo_url, timezone, opening_time, closing_time } = storeData;
 
     if (!name || name.trim() === '') {
       throw { status: 400, message: 'Store name is required' };
@@ -34,14 +34,25 @@ class StoreService {
       throw { status: 400, message: 'Invalid timezone format' };
     }
 
+    // Validate operating hours format (HH:MM)
+    const timeRegex = /^([0-1][0-9]|2[0-3]):([0-5][0-9])$/;
+    if (opening_time && !timeRegex.test(opening_time)) {
+      throw { status: 400, message: 'Invalid opening_time format. Use HH:MM (00:00-23:59)' };
+    }
+    if (closing_time && !timeRegex.test(closing_time)) {
+      throw { status: 400, message: 'Invalid closing_time format. Use HH:MM (00:00-23:59)' };
+    }
+
     const result = await StoreModel.create({ 
       name, 
       address, 
       phone, 
       logo_url,
-      timezone: timezone || 'Asia/Jakarta'
+      timezone: timezone || 'Asia/Jakarta',
+      opening_time,
+      closing_time
     });
-    return await StoreModel.findById(result.insertId);
+    return await StoreModel.findById(result.id || result.insertId);
   }
 
  
@@ -61,6 +72,15 @@ class StoreService {
       if (!tzRegex.test(updateData.timezone)) {
         throw { status: 400, message: 'Invalid timezone format' };
       }
+    }
+
+    // Validate operating hours if provided (HH:MM)
+    const timeRegex = /^([0-1][0-9]|2[0-3]):([0-5][0-9])$/;
+    if (updateData.opening_time && !timeRegex.test(updateData.opening_time)) {
+      throw { status: 400, message: 'Invalid opening_time format. Use HH:MM (00:00-23:59)' };
+    }
+    if (updateData.closing_time && !timeRegex.test(updateData.closing_time)) {
+      throw { status: 400, message: 'Invalid closing_time format. Use HH:MM (00:00-23:59)' };
     }
 
     await StoreModel.update(id, updateData);

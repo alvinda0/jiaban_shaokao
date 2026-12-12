@@ -17,6 +17,9 @@ export interface StorePayload {
   phone?: string
   logo_url?: string
   is_active?: number
+  timezone?: string
+  opening_time?: string
+  closing_time?: string
 }
 
 export const createStore = async (payload: StorePayload) => {

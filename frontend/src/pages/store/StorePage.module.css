@@ -98,7 +98,8 @@
 
 .address,
 .phone,
-.timezone {
+.timezone,
+.operatingHours {
   font-size: 14px;
   color: #737373;
   margin: 6px 0;
@@ -312,6 +313,12 @@
 .textarea {
   resize: vertical;
   font-family: inherit;
+}
+
+.operatingHoursRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
 .logoUpload {
