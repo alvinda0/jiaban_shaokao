@@ -45,37 +45,76 @@ class OrderModel {
     const countParams = [store_id];
     let paramIndex = 2;
     
-    // Default filter: Only show orders from last 24 hours (16:00 WIB today to 15:59 WIB tomorrow)
+    // Default filter: Sesuaikan dengan jam operasional store
     // Unless explicit date_from is provided
     if (!filters.date_from && !filters.date_to) {
-      // Server time is UTC, convert to WIB to calculate the window
-      // 16:00 WIB = 09:00 UTC
-      const now = new Date();
-      const nowUTC = now.getTime();
-      
-      // Current time in WIB (UTC+7)
-      const nowWIB = new Date(nowUTC + (7 * 60 * 60 * 1000));
-      
-      // Get today's 16:00 WIB in WIB timezone
-      const todayAt16WIB = new Date(nowWIB);
-      todayAt16WIB.setHours(16, 0, 0, 0);
-      const todayAt16WIB_UTC = new Date(todayAt16WIB.getTime() - (7 * 60 * 60 * 1000));
-      
-      // If current time is before 16:00 WIB, start from yesterday's 16:00 WIB
-      let startTime;
-      if (nowWIB.getTime() < todayAt16WIB.getTime()) {
-        startTime = new Date(todayAt16WIB_UTC.getTime() - (24 * 60 * 60 * 1000)); // Yesterday's 16:00 WIB
-      } else {
-        startTime = todayAt16WIB_UTC; // Today's 16:00 WIB
+      try {
+        // Get store opening and closing time
+        const storeResult = await pool.query(
+          'SELECT opening_time, closing_time FROM stores WHERE id = $1',
+          [store_id]
+        );
+        
+        const store = storeResult.rows[0];
+        const opening_time = store?.opening_time || '09:00';
+        const closing_time = store?.closing_time || '21:00';
+        
+        // Parse opening time
+        const [openHour, openMin] = opening_time.split(':').map(Number);
+        
+        // Server time is UTC, convert to WIB
+        const now = new Date();
+        const nowUTC = now.getTime();
+        const nowWIB = new Date(nowUTC + (7 * 60 * 60 * 1000));
+        
+        // Get today's opening time in WIB
+        const todayOpenTime = new Date(nowWIB);
+        todayOpenTime.setHours(openHour, openMin, 0, 0);
+        const todayOpenTime_UTC = new Date(todayOpenTime.getTime() - (7 * 60 * 60 * 1000));
+        
+        // Determine start time based on current time
+        let startTime;
+        if (nowWIB.getTime() < todayOpenTime.getTime()) {
+          // Current time is before store opening today, so start from yesterday's opening time
+          startTime = new Date(todayOpenTime_UTC.getTime() - (24 * 60 * 60 * 1000));
+        } else {
+          // Current time is after store opening, start from today's opening time
+          startTime = todayOpenTime_UTC;
+        }
+        
+        query += ` AND o.opened_at >= $${paramIndex}`;
+        countQuery += ` AND o.opened_at >= $${paramIndex}`;
+        params.push(startTime.toISOString());
+        countParams.push(startTime.toISOString());
+        paramIndex++;
+        
+        console.log(`📅 Filter applied: showing orders from store opening time ${opening_time} (${startTime.toISOString()})`);
+      } catch (err) {
+        console.error('Error getting store opening time:', err);
+        // Fallback to default 09:00
+        const now = new Date();
+        const nowUTC = now.getTime();
+        const nowWIB = new Date(nowUTC + (7 * 60 * 60 * 1000));
+        
+        const todayAt09WIB = new Date(nowWIB);
+        todayAt09WIB.setHours(9, 0, 0, 0);
+        const todayAt09WIB_UTC = new Date(todayAt09WIB.getTime() - (7 * 60 * 60 * 1000));
+        
+        let startTime;
+        if (nowWIB.getTime() < todayAt09WIB.getTime()) {
+          startTime = new Date(todayAt09WIB_UTC.getTime() - (24 * 60 * 60 * 1000));
+        } else {
+          startTime = todayAt09WIB_UTC;
+        }
+        
+        query += ` AND o.opened_at >= $${paramIndex}`;
+        countQuery += ` AND o.opened_at >= $${paramIndex}`;
+        params.push(startTime.toISOString());
+        countParams.push(startTime.toISOString());
+        paramIndex++;
+        
+        console.log(`📅 Fallback filter: showing orders from 09:00 WIB`);
       }
-      
-      query += ` AND o.opened_at >= $${paramIndex}`;
-      countQuery += ` AND o.opened_at >= $${paramIndex}`;
-      params.push(startTime.toISOString());
-      countParams.push(startTime.toISOString());
-      paramIndex++;
-      
-      console.log(`📅 Default filter applied: showing orders from 16:00 WIB (09:00 UTC)`);
     }
     
     // Filter by status
