@@ -45,20 +45,37 @@ class OrderModel {
     const countParams = [store_id];
     let paramIndex = 2;
     
-    // Default filter: Only show orders from last 2 days (today and yesterday)
+    // Default filter: Only show orders from last 24 hours (16:00 WIB today to 15:59 WIB tomorrow)
     // Unless explicit date_from is provided
     if (!filters.date_from && !filters.date_to) {
-      const twoDaysAgo = new Date();
-      twoDaysAgo.setDate(twoDaysAgo.getDate() - 1); // Yesterday start
-      twoDaysAgo.setHours(0, 0, 0, 0);
+      // Server time is UTC, convert to WIB to calculate the window
+      // 16:00 WIB = 09:00 UTC
+      const now = new Date();
+      const nowUTC = now.getTime();
+      
+      // Current time in WIB (UTC+7)
+      const nowWIB = new Date(nowUTC + (7 * 60 * 60 * 1000));
+      
+      // Get today's 16:00 WIB in WIB timezone
+      const todayAt16WIB = new Date(nowWIB);
+      todayAt16WIB.setHours(16, 0, 0, 0);
+      const todayAt16WIB_UTC = new Date(todayAt16WIB.getTime() - (7 * 60 * 60 * 1000));
+      
+      // If current time is before 16:00 WIB, start from yesterday's 16:00 WIB
+      let startTime;
+      if (nowWIB.getTime() < todayAt16WIB.getTime()) {
+        startTime = new Date(todayAt16WIB_UTC.getTime() - (24 * 60 * 60 * 1000)); // Yesterday's 16:00 WIB
+      } else {
+        startTime = todayAt16WIB_UTC; // Today's 16:00 WIB
+      }
       
       query += ` AND o.opened_at >= $${paramIndex}`;
       countQuery += ` AND o.opened_at >= $${paramIndex}`;
-      params.push(twoDaysAgo.toISOString());
-      countParams.push(twoDaysAgo.toISOString());
+      params.push(startTime.toISOString());
+      countParams.push(startTime.toISOString());
       paramIndex++;
       
-      console.log(`📅 Default filter applied: showing orders from ${twoDaysAgo.toISOString()}`);
+      console.log(`📅 Default filter applied: showing orders from 16:00 WIB (09:00 UTC)`);
     }
     
     // Filter by status
