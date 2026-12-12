@@ -217,7 +217,7 @@ const cancelFullOrder = async (req, res) => {
   }
 };
 
-// Cancel single item with PIN
+// Cancel single item with PIN - HARD DELETE (no history)
 const cancelOrderItem = async (req, res) => {
   try {
     const { id: orderId, itemId } = req.params;
@@ -257,18 +257,7 @@ const cancelOrderItem = async (req, res) => {
       return error(res, 'Item is already void', 400);
     }
 
-    // Void the item
-    await OrderModel.updateOrderItem(itemId, {
-      qty: item.qty,
-      unit_price: item.unit_price,
-      variant_total: item.variant_total || 0,
-      discount_amount: item.discount_amount || 0,
-      line_total: item.line_total, // Keep original line_total for audit
-      status: 'void',
-      notes: `${item.notes || ''}\n[CANCELLED BY ${userRole.toUpperCase()}] ${reason || 'No reason provided'}`
-    });
-
-    // Restore stock
+    // Restore stock BEFORE deleting
     if (item.qty > 0) {
       console.log(`   📦 Restoring stock for product ${item.product_id}: +${item.qty}`);
       try {
@@ -286,7 +275,7 @@ const cancelOrderItem = async (req, res) => {
           quantity: item.qty,
           reference_type: 'order',
           reference_id: orderId,
-          notes: `Order #${orderForMovement.order_number} - Item cancelled (Reason: ${reason})`,
+          notes: `Order #${orderForMovement.order_number} - Item cancelled and removed (Reason: ${reason || 'No reason'})`,
           created_by: userId,
         }).catch(err => {
           console.error(`   ⚠️  Stock movement error: ${err.message}`);
@@ -296,17 +285,25 @@ const cancelOrderItem = async (req, res) => {
       }
     }
 
+    // DELETE item from order_items table (hard delete - no history)
+    await pool.query('DELETE FROM order_items WHERE id = $1', [itemId]);
+    console.log(`🗑️  Item ${itemId} DELETED from order ${orderId} by ${userRole} (${userId})`);
+
     // Recalculate order totals
     const order = await OrderModel.findById(orderId);
     if (order) {
       await OrderService.recalculateOrderTotals(orderId, order.order_type);
     }
 
-    console.log(`✅ Item ${itemId} in order ${orderId} cancelled by ${userRole} (${userId})`);
+    console.log(`✅ Item ${itemId} in order ${orderId} cancelled and removed by ${userRole} (${userId})`);
     resetAttempts(orderId);
 
-    const updatedItem = await OrderModel.getOrderItemById(itemId);
-    return success(res, updatedItem, 'Item cancelled successfully', 200);
+    // Return success with no item data (since it's deleted)
+    return success(res, { 
+      deleted: true, 
+      itemId,
+      message: 'Item removed from order permanently'
+    }, 'Item cancelled and removed successfully', 200);
   } catch (err) {
     console.error('Cancel item error:', err);
     return error(res, err.message || 'Failed to cancel item', 500);
