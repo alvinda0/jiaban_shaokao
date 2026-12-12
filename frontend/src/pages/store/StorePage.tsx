@@ -302,26 +302,32 @@ export default function StorePage() {
 
               <div className={styles.operatingHoursRow}>
                 <div>
-                  <label className={styles.label}>Jam Buka</label>
-                  <input
-                    type="time"
-                    className={styles.input}
-                    value={form.opening_time || '09:00'}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, opening_time: e.target.value }))
-                    }
-                  />
+                  <label className={styles.label}>Jam Buka (24 jam)</label>
+                  <div className={styles.timeInputWrapper}>
+                    <input
+                      type="time"
+                      className={styles.timeInput}
+                      value={form.opening_time || '09:00'}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, opening_time: e.target.value }))
+                      }
+                    />
+                    <span className={styles.timeDisplay}>{form.opening_time || '09:00'}</span>
+                  </div>
                 </div>
                 <div>
-                  <label className={styles.label}>Jam Tutup</label>
-                  <input
-                    type="time"
-                    className={styles.input}
-                    value={form.closing_time || '21:00'}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, closing_time: e.target.value }))
-                    }
-                  />
+                  <label className={styles.label}>Jam Tutup (24 jam)</label>
+                  <div className={styles.timeInputWrapper}>
+                    <input
+                      type="time"
+                      className={styles.timeInput}
+                      value={form.closing_time || '21:00'}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, closing_time: e.target.value }))
+                      }
+                    />
+                    <span className={styles.timeDisplay}>{form.closing_time || '21:00'}</span>
+                  </div>
                 </div>
               </div>
 

@@ -104,6 +104,7 @@
   color: #737373;
   margin: 6px 0;
   line-height: 1.4;
+  font-weight: 500;
 }
 
 .cardActions {
@@ -319,6 +320,58 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+
+.timeInputWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.timeInput {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #374151;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 500;
+  color: #000000;
+  background: #FFFFFF;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Force 24-hour format */
+.timeInput[type="time"] {
+  display: flex;
+  justify-content: center;
+}
+
+.timeInput[type="time"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  border-radius: 4px;
+  margin-right: 2px;
+  opacity: 0.6;
+  filter: invert(0.3);
+}
+
+.timeInput[type="time"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+.timeInput:focus {
+  outline: none;
+  border-color: #EF4444;
+}
+
+.timeDisplay {
+  font-size: 16px;
+  font-weight: 600;
+  color: #EF4444;
+  min-width: 50px;
+  text-align: center;
 }
 
 .logoUpload {
