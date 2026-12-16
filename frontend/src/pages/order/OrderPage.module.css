@@ -686,6 +686,8 @@
   /* Ensure modal doesn't overflow viewport */
   max-height: 100vh;
   max-height: 100dvh; /* Use dynamic viewport height if supported */
+  /* Ensure proper overflow handling */
+  overflow: hidden;
 }
 
 @media (min-width: 768px) {
@@ -749,6 +751,10 @@
   padding-bottom: 24px;
   /* Enable momentum scrolling on iOS */
   -webkit-overflow-scrolling: touch;
+  /* Ensure scroll works properly when keyboard is open */
+  overflow-anchor: none;
+  /* Add min-height to ensure scrollability */
+  min-height: 200px;
 }
 
 .cartEmpty {
@@ -880,6 +886,12 @@
   padding: 16px;
   padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   background: white;
+  /* Make footer sticky at bottom */
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  /* Add shadow to separate from scrolling content */
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
 }
 
 @media (max-width: 768px) {
@@ -1183,6 +1195,8 @@
   margin-bottom: 8px;
   padding-bottom: 8px;
   border-bottom: 1px solid #E5E7EB;
+  /* Ensure section is scrollable */
+  scroll-margin-top: 60px;
 }
 
 .customerInfoRow {
@@ -1200,6 +1214,14 @@
   font-family: inherit;
   transition: border-color 0.2s;
   margin-bottom: 8px;
+  /* Prevent zoom on focus in iOS */
+  font-size: 16px;
+}
+
+@media (max-width: 768px) {
+  .inputField {
+    font-size: 16px; /* Prevent iOS zoom */
+  }
 }
 
 .inputField:focus {
