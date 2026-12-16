@@ -13,6 +13,15 @@
     @apply bg-gray-200 text-gray-900;
     font-family: system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
+    padding-bottom: env(safe-area-inset-bottom);
+    /* Prevent body scroll issues on mobile */
+    position: relative;
+    overflow-x: hidden;
+  }
+  
+  /* Ensure modals respect safe areas */
+  html {
+    padding-bottom: env(safe-area-inset-bottom);
   }
 
   /* Hide scrollbar for all elements but keep functionality */
