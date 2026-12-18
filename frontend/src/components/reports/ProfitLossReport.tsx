@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import styles from './ProfitLossReport.module.css'
+import { exportDailyRevenueToExcel } from '../../utils/excelExport'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 
@@ -122,6 +123,7 @@ function getDateRange(period: PeriodType): { from: string; to: string } {
 interface Props {
   storeId: string
 }
+
 
 export default function ProfitLossReport({ storeId }: Props) {
   const [mainTab, setMainTab] = useState<MainTabType>('profit-loss')
@@ -530,7 +532,30 @@ export default function ProfitLossReport({ storeId }: Props) {
         {/* DAILY REVENUE TAB */}
         {mainTab === 'daily-revenue' && (
           <div className={styles.content}>
-            <h3>Pendapatan Harian {plData.period.date_from && plData.period.date_to && `(${plData.period.date_from} - ${plData.period.date_to})`}</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <h3>Pendapatan Harian {plData.period.date_from && plData.period.date_to && `(${plData.period.date_from} - ${plData.period.date_to})`}</h3>
+              <button
+                onClick={() => exportDailyRevenueToExcel(drData, plData.period)}
+                style={{
+                  padding: '0.5rem 1rem',
+                  backgroundColor: '#10b981',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '0.375rem',
+                  cursor: 'pointer',
+                  fontWeight: '500',
+                  fontSize: '0.875rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  transition: 'background-color 0.2s',
+                }}
+                onMouseOver={(e) => (e.currentTarget.style.backgroundColor = '#059669')}
+                onMouseOut={(e) => (e.currentTarget.style.backgroundColor = '#10b981')}
+              >
+                📥 Download Excel
+              </button>
+            </div>
             {drData.length > 0 ? (
               <div className={styles.tableWrapper}>
                 <table className={styles.table}>
