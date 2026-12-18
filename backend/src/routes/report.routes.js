@@ -7,6 +7,7 @@ router.use(authenticate);
 
 router.get('/profit-loss', ReportController.getProfitLossReport);
 router.get('/daily-revenue', ReportController.getDailyRevenue);
+router.get('/daily-order-details', ReportController.getDailyOrderDetails);
 router.get('/top-products', ReportController.getTopProducts);
 
 module.exports = router;

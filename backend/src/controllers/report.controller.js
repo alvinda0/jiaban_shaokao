@@ -86,6 +86,36 @@ class ReportController {
       });
     }
   }
+
+  static async getDailyOrderDetails(req, res) {
+    try {
+      const { storeId } = req.params;
+      const { date_from, date_to, time_from, time_to } = req.query;
+
+      if (!date_from || !date_to) {
+        return res.status(400).json({
+          success: false,
+          message: 'date_from and date_to are required',
+        });
+      }
+
+      const data = await ReportModel.getDailyOrderDetails(storeId, {
+        date_from,
+        date_to,
+        time_from,
+        time_to,
+      });
+
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error('❌ getDailyOrderDetails error:', error.message);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to get daily order details',
+        error: error.message,
+      });
+    }
+  }
 }
 
 module.exports = ReportController;

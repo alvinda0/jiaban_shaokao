@@ -46,8 +46,8 @@ class OrderModel {
     let paramIndex = 2;
     
     // Default filter: Sesuaikan dengan jam operasional store
-    // Unless explicit date_from is provided
-    if (!filters.date_from && !filters.date_to) {
+    // Unless explicit date_from is provided OR search is provided
+    if (!filters.date_from && !filters.date_to && !filters.search) {
       try {
         // Get store opening and closing time
         const storeResult = await pool.query(

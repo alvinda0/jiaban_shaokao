@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import styles from './ProfitLossReport.module.css'
-import { exportDailyRevenueToExcel } from '../../utils/excelExport'
+import { exportDailyRevenueWithDetails } from '../../utils/excelExport'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 
@@ -92,6 +92,22 @@ function formatLocalDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+// Helper function to convert time to WIB (UTC+7)
+function convertToWIB(dateTimeStr: string): string {
+  if (!dateTimeStr) return '-'
+  try {
+    // Parse the datetime string
+    const date = new Date(dateTimeStr)
+    // Add 7 hours for UTC+7
+    date.setHours(date.getHours() + 7)
+    const hours = String(date.getHours()).padStart(2, '0')
+    const minutes = String(date.getMinutes()).padStart(2, '0')
+    return `${hours}:${minutes}`
+  } catch (e) {
+    return dateTimeStr
+  }
+}
+
 function getDateRange(period: PeriodType): { from: string; to: string } {
   const today = new Date()
   let from = new Date()
@@ -133,6 +149,7 @@ export default function ProfitLossReport({ storeId }: Props) {
   const [plData, setPlData] = useState<ProfitLossData | null>(null)
   const [drData, setDrData] = useState<DailyRevenueData[]>([])
   const [tpData, setTpData] = useState<TopProduct[]>([])
+  const [orderDetails, setOrderDetails] = useState<any[]>([])
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -141,6 +158,8 @@ export default function ProfitLossReport({ storeId }: Props) {
   const [dateTo, setDateTo] = useState('')
   const [timeFrom, setTimeFrom] = useState('00:00')
   const [timeTo, setTimeTo] = useState('23:59')
+
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
 
   // Initialize dates
   useEffect(() => {
@@ -211,6 +230,24 @@ export default function ProfitLossReport({ storeId }: Props) {
       if (tpRes.ok) {
         const tpResult = await tpRes.json()
         if (tpResult.success) setTpData(tpResult.data)
+      }
+
+      // Fetch daily order details
+      const odUrl = `${API_BASE_URL}/stores/${storeId}/reports/daily-order-details?${timeParams}`
+      const odRes = await fetch(odUrl, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      })
+      if (odRes.ok) {
+        const odResult = await odRes.json()
+        if (odResult.success) {
+          setOrderDetails(odResult.data)
+          console.log('✅ Order details loaded:', odResult.data.length, 'records')
+        }
+      } else {
+        console.warn('⚠️ daily-order-details response not ok:', odRes.status)
       }
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Terjadi kesalahan'
@@ -535,7 +572,9 @@ export default function ProfitLossReport({ storeId }: Props) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
               <h3>Pendapatan Harian {plData.period.date_from && plData.period.date_to && `(${plData.period.date_from} - ${plData.period.date_to})`}</h3>
               <button
-                onClick={() => exportDailyRevenueToExcel(drData, plData.period)}
+                onClick={() => {
+                  exportDailyRevenueWithDetails(drData, orderDetails, plData.period)
+                }}
                 style={{
                   padding: '0.5rem 1rem',
                   backgroundColor: '#10b981',
@@ -569,6 +608,7 @@ export default function ProfitLossReport({ storeId }: Props) {
                       <th>Biaya Layanan</th>
                       <th>Pajak</th>
                       <th>Pendapatan</th>
+                      <th>Detail</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -582,6 +622,25 @@ export default function ProfitLossReport({ storeId }: Props) {
                         <td>{formatCurrency(row.service_charge)}</td>
                         <td>{formatCurrency(row.tax_total)}</td>
                         <td className={styles.highlight}>{formatCurrency(row.total_revenue)}</td>
+                        <td>
+                          <button
+                            onClick={() => setSelectedDate(row.date)}
+                            style={{
+                              padding: '0.4rem 0.8rem',
+                              backgroundColor: '#3b82f6',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '0.375rem',
+                              cursor: 'pointer',
+                              fontSize: '0.875rem',
+                              fontWeight: '500',
+                            }}
+                            onMouseOver={(e) => (e.currentTarget.style.backgroundColor = '#2563eb')}
+                            onMouseOut={(e) => (e.currentTarget.style.backgroundColor = '#3b82f6')}
+                          >
+                            👁️ Lihat
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -636,6 +695,113 @@ export default function ProfitLossReport({ storeId }: Props) {
           </div>
         )}
       </div>
+
+      {/* DETAIL MODAL */}
+      {selectedDate && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000,
+        }}>
+          <div style={{
+            backgroundColor: 'white',
+            borderRadius: '0.5rem',
+            padding: '2rem',
+            maxWidth: '90vw',
+            maxHeight: '90vh',
+            overflowY: 'auto',
+            boxShadow: '0 20px 25px rgba(0, 0, 0, 0.15)',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <h3>Detail Pesanan - {selectedDate}</h3>
+              <button
+                onClick={() => setSelectedDate(null)}
+                style={{
+                  backgroundColor: '#ef4444',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '0.375rem',
+                  padding: '0.5rem 1rem',
+                  cursor: 'pointer',
+                  fontSize: '0.875rem',
+                }}
+              >
+                ✕ Tutup
+              </button>
+            </div>
+
+            {orderDetails.filter(o => o.date.startsWith(selectedDate)).length > 0 ? (
+              <div>
+                {orderDetails
+                  .filter(o => o.date.startsWith(selectedDate))
+                  .map((order) => (
+                    <div key={order.order_id} style={{ marginBottom: '1.5rem', borderBottom: '1px solid #e5e7eb', paddingBottom: '1rem' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '1rem' }}>
+                        <div>
+                          <strong>Pesanan:</strong> {order.order_number}
+                        </div>
+                        <div>
+                          <strong>Jam:</strong> {convertToWIB(order.order_time)}
+                        </div>
+                        <div>
+                          <strong>Meja:</strong> {order.table_name || '-'}
+                        </div>
+                        <div>
+                          <strong>Total:</strong> {formatCurrency(order.total_revenue)}
+                        </div>
+                      </div>
+
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+                        <thead>
+                          <tr style={{ backgroundColor: '#f3f4f6', borderBottom: '2px solid #d1d5db' }}>
+                            <th style={{ padding: '0.5rem', textAlign: 'left' }}>Item</th>
+                            <th style={{ padding: '0.5rem', textAlign: 'center' }}>Qty</th>
+                            <th style={{ padding: '0.5rem', textAlign: 'right' }}>Harga</th>
+                            <th style={{ padding: '0.5rem', textAlign: 'right' }}>Total</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {order.items.map((item: any, idx: number) => (
+                            <tr key={idx} style={{ borderBottom: '1px solid #e5e7eb' }}>
+                              <td style={{ padding: '0.5rem' }}>{item.product_name}</td>
+                              <td style={{ padding: '0.5rem', textAlign: 'center' }}>{item.qty}</td>
+                              <td style={{ padding: '0.5rem', textAlign: 'right' }}>{formatCurrency(item.unit_price)}</td>
+                              <td style={{ padding: '0.5rem', textAlign: 'right' }}>{formatCurrency(item.line_total)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginTop: '1rem', fontSize: '0.875rem' }}>
+                        <div>
+                          <strong>Diskon:</strong> {formatCurrency(order.discount)}
+                        </div>
+                        <div>
+                          <strong>Pajak:</strong> {formatCurrency(order.tax)}
+                        </div>
+                        <div>
+                          <strong>Complimentary:</strong> {formatCurrency(order.complimentary)}
+                        </div>
+                        <div>
+                          <strong>Service Charge:</strong> {formatCurrency(order.service_charge)}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            ) : (
+              <p style={{ textAlign: 'center', color: '#9ca3af' }}>📭 Tidak ada detail pesanan untuk tanggal ini</p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

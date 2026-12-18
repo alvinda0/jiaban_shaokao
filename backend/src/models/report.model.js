@@ -342,6 +342,78 @@ class ReportModel {
       throw error;
     }
   }
+
+  static async getDailyOrderDetails(store_id, filters = {}) {
+    const { date_from, date_to, time_from, time_to } = filters;
+    // NOTE: opened_at/closed_at stored as timestamp WITHOUT timezone (naive/local time)
+    // Don't use AT TIME ZONE - dates are already in local time
+    let dateFilter = `DATE(COALESCE(o.closed_at, o.opened_at)) BETWEEN $2 AND $3`;
+    let params = [store_id, date_from, date_to];
+    let paramIndex = 4;
+
+    if (time_from) {
+      dateFilter += ` AND CAST(COALESCE(o.closed_at, o.opened_at) AS TIME) >= $${paramIndex}::time`;
+      params.push(time_from);
+      paramIndex++;
+    }
+    if (time_to) {
+      dateFilter += ` AND CAST(COALESCE(o.closed_at, o.opened_at) AS TIME) <= $${paramIndex}::time`;
+      params.push(time_to);
+      paramIndex++;
+    }
+
+    const query = `
+      SELECT 
+        o.id as order_id,
+        o.order_number,
+        DATE(COALESCE(o.closed_at, o.opened_at)) as date,
+        COALESCE(o.closed_at, o.opened_at) as order_time,
+        o.table_id,
+        t.number as table_name,
+        o.discount_total,
+        o.service_charge_total,
+        o.tax_total,
+        o.complimentary_amount,
+        (o.grand_total - o.complimentary_amount) as total_revenue,
+        o.grand_total,
+        json_agg(json_build_object(
+          'product_name', oi.product_name,
+          'qty', oi.qty,
+          'unit_price', oi.unit_price,
+          'line_total', oi.line_total
+        )) as items
+      FROM orders o
+      LEFT JOIN tables t ON o.table_id = t.id
+      INNER JOIN order_items oi ON o.id = oi.order_id
+      WHERE o.store_id = $1 AND o.status = 'paid' AND oi.status != 'void' AND ${dateFilter}
+      GROUP BY o.id, o.order_number, DATE(COALESCE(o.closed_at, o.opened_at)), COALESCE(o.closed_at, o.opened_at), 
+               o.table_id, t.number, o.discount_total, o.service_charge_total, o.tax_total, 
+               o.complimentary_amount, o.grand_total
+      ORDER BY DATE(COALESCE(o.closed_at, o.opened_at)) ASC, COALESCE(o.closed_at, o.opened_at) ASC
+    `;
+
+    try {
+      const result = await pool.query(query, params);
+      return result.rows.map(row => ({
+        order_id: row.order_id,
+        order_number: row.order_number,
+        date: row.date,
+        order_time: row.order_time,
+        table_id: row.table_id,
+        table_name: row.table_name,
+        discount: parseFloat(row.discount_total || 0),
+        service_charge: parseFloat(row.service_charge_total || 0),
+        tax: parseFloat(row.tax_total || 0),
+        complimentary: parseFloat(row.complimentary_amount || 0),
+        total_revenue: parseFloat(row.total_revenue || 0),
+        grand_total: parseFloat(row.grand_total || 0),
+        items: row.items || [],
+      }));
+    } catch (error) {
+      console.error('❌ getDailyOrderDetails error:', error);
+      throw error;
+    }
+  }
 }
 
 module.exports = ReportModel;
