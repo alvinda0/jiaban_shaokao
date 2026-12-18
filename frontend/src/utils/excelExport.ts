@@ -18,8 +18,25 @@ export interface OrderDetail {
   service_charge: number
   tax: number
   complimentary: number
+  is_complimentary: boolean
+  complimentary_reason?: string
   total_revenue: number
   grand_total: number
+  is_split: boolean
+  bills?: Array<{
+    bill_id: string
+    bill_number: number
+    label: string | null
+    subtotal: number
+    discount_total: number
+    complimentary_total: number
+    service_charge_total: number
+    tax_total: number
+    grand_total: number
+    status: string
+    is_complimentary_payment: boolean
+    items: OrderItem[]
+  }>
   items: OrderItem[]
 }
 
@@ -360,12 +377,23 @@ export function exportDailyRevenueWithDetails(
       const ordersForDate = groupedByDate[date]
       
       // Add date header
-      detailData.push([`Tanggal: ${date}`, '', '', '', '', '', '', '', '', ''])
-      detailData.push(['Pesanan #', 'Meja', 'Item', 'Qty', 'Harga', 'Total', 'Diskon', 'Biaya Layanan', 'Pajak', 'Revenue'])
+      detailData.push([`Tanggal: ${date}`, '', '', '', '', '', '', '', '', '', ''])
+      detailData.push(['Pesanan #', 'Meja', 'Item', 'Qty', 'Harga', 'Total', 'Diskon', 'Biaya Layanan', 'Pajak', 'Revenue', 'Keterangan'])
 
       // Add orders
       ordersForDate.forEach((order) => {
         const tableName = order.table_name || '-'
+        
+        // Build keterangan
+        let keterangan = ''
+        if (order.is_split) {
+          keterangan = 'Split'
+          if (order.is_complimentary) {
+            keterangan += ' + Complimentary'
+          }
+        } else if (order.is_complimentary) {
+          keterangan = 'Complimentary'
+        }
         
         order.items.forEach((item, idx) => {
           if (idx === 0) {
@@ -381,6 +409,7 @@ export function exportDailyRevenueWithDetails(
               formatNominal(order.service_charge),
               formatNominal(order.tax),
               formatNominal(order.total_revenue),
+              keterangan,
             ])
           } else {
             // Subsequent items - only product info
@@ -391,6 +420,7 @@ export function exportDailyRevenueWithDetails(
               formatQty(item.qty),
               formatNominal(item.unit_price),
               formatNominal(item.line_total),
+              '',
               '',
               '',
               '',
@@ -412,7 +442,36 @@ export function exportDailyRevenueWithDetails(
           '',
           '',
           '',
+          '',
         ])
+        
+        // If split, add bill details
+        if (order.is_split && order.bills && order.bills.length > 0) {
+          order.bills.forEach((bill) => {
+            let billKeterangan = `Split ${bill.bill_number}`
+            if (bill.label) {
+              billKeterangan += ` (${bill.label})`
+            }
+            if (bill.is_complimentary_payment) {
+              billKeterangan = 'Complimentary'
+            }
+            
+            detailData.push([
+              '',
+              '',
+              billKeterangan,
+              '',
+              '',
+              '',
+              formatNominal(bill.discount_total),
+              formatNominal(bill.service_charge_total),
+              formatNominal(bill.tax_total),
+              formatNominal(bill.grand_total),
+              bill.is_complimentary_payment ? 'Complimentary' : '',
+            ])
+          })
+        }
+        
         detailData.push([])
       })
     })
@@ -429,6 +488,7 @@ export function exportDailyRevenueWithDetails(
       { wch: 12 }, // Biaya Layanan
       { wch: 12 }, // Pajak
       { wch: 12 }, // Revenue
+      { wch: 15 }, // Keterangan
     ]
 
     // Apply detail styling

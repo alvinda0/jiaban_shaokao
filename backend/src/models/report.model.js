@@ -374,8 +374,11 @@ class ReportModel {
         o.service_charge_total,
         o.tax_total,
         o.complimentary_amount,
+        o.is_complimentary,
+        o.complimentary_reason,
         (o.grand_total - o.complimentary_amount) as total_revenue,
         o.grand_total,
+        o.is_split,
         json_agg(json_build_object(
           'product_name', oi.product_name,
           'qty', oi.qty,
@@ -388,27 +391,146 @@ class ReportModel {
       WHERE o.store_id = $1 AND o.status = 'paid' AND oi.status != 'void' AND ${dateFilter}
       GROUP BY o.id, o.order_number, DATE(COALESCE(o.closed_at, o.opened_at)), COALESCE(o.closed_at, o.opened_at), 
                o.table_id, t.number, o.discount_total, o.service_charge_total, o.tax_total, 
-               o.complimentary_amount, o.grand_total
+               o.complimentary_amount, o.is_complimentary, o.complimentary_reason, o.grand_total, o.is_split
       ORDER BY DATE(COALESCE(o.closed_at, o.opened_at)) ASC, COALESCE(o.closed_at, o.opened_at) ASC
     `;
 
     try {
       const result = await pool.query(query, params);
-      return result.rows.map(row => ({
-        order_id: row.order_id,
-        order_number: row.order_number,
-        date: row.date,
-        order_time: row.order_time,
-        table_id: row.table_id,
-        table_name: row.table_name,
-        discount: parseFloat(row.discount_total || 0),
-        service_charge: parseFloat(row.service_charge_total || 0),
-        tax: parseFloat(row.tax_total || 0),
-        complimentary: parseFloat(row.complimentary_amount || 0),
-        total_revenue: parseFloat(row.total_revenue || 0),
-        grand_total: parseFloat(row.grand_total || 0),
-        items: row.items || [],
+      
+      // Fetch bills separately for each order
+      const ordersWithBills = await Promise.all(result.rows.map(async (row) => {
+        let bills = [];
+        let totalBillsServiceCharge = 0;
+        let totalBillsTax = 0;
+        let totalBillsDiscount = 0;
+        let totalBillsComplimentary = 0;
+        
+        if (row.is_split) {
+          const billsResult = await pool.query(
+            `SELECT id as bill_id, bill_number, label, subtotal, discount_total, 
+                    service_charge_total, tax_total, grand_total, status
+             FROM order_bills 
+             WHERE order_id = $1 
+             ORDER BY bill_number ASC`,
+            [row.order_id]
+          );
+          
+          // For each bill, fetch its items and complimentary info
+          bills = await Promise.all(billsResult.rows.map(async (bill) => {
+            // Check if this bill was paid with COMPLIMENTARY method
+            let isBillComplimentary = false;
+            try {
+              const paymentResult = await pool.query(
+                `SELECT p.payment_method_id, pm.code
+                 FROM payments p
+                 LEFT JOIN payment_methods pm ON p.payment_method_id = pm.id
+                 WHERE p.bill_id = $1
+                 LIMIT 1`,
+                [bill.bill_id]
+              );
+              if (paymentResult.rows.length > 0) {
+                const pmCode = paymentResult.rows[0].code?.toUpperCase() || '';
+                isBillComplimentary = pmCode === 'COMPLIMENTARY';
+              }
+            } catch (e) {
+              // If query fails, just treat as regular payment
+              isBillComplimentary = false;
+            }
+            
+            // If bill is NOT complimentary, accumulate its charges
+            if (!isBillComplimentary) {
+              totalBillsServiceCharge += parseFloat(bill.service_charge_total || 0);
+              totalBillsTax += parseFloat(bill.tax_total || 0);
+              totalBillsDiscount += parseFloat(bill.discount_total || 0);
+            } else {
+              // If bill is complimentary, add entire grand_total to complimentary
+              totalBillsComplimentary += parseFloat(bill.grand_total || 0);
+            }
+            
+            // Try to fetch items from order_bill_items table (if it exists and has data)
+            let billItems = [];
+            try {
+              const billItemsResult = await pool.query(
+                `SELECT oi.product_name, obi.qty, oi.unit_price, 
+                        (obi.qty * oi.unit_price) as line_total
+                 FROM order_bill_items obi
+                 JOIN order_items oi ON obi.order_item_id = oi.id
+                 WHERE obi.bill_id = $1
+                 ORDER BY oi.product_name ASC`,
+                [bill.bill_id]
+              );
+              billItems = billItemsResult.rows.map(item => ({
+                product_name: item.product_name,
+                qty: parseInt(item.qty || 0),
+                unit_price: parseFloat(item.unit_price || 0),
+                line_total: parseFloat(item.line_total || 0)
+              }));
+            } catch (e) {
+              // If order_bill_items doesn't have data, just leave empty
+              billItems = [];
+            }
+            
+            // Fetch complimentary info for this bill (if exists)
+            let bill_complimentary = 0;
+            try {
+              const complimentaryResult = await pool.query(
+                `SELECT COALESCE(SUM(amount), 0) as total
+                 FROM bill_complimentary
+                 WHERE bill_id = $1`,
+                [bill.bill_id]
+              );
+              if (complimentaryResult.rows.length > 0) {
+                bill_complimentary = parseFloat(complimentaryResult.rows[0].total || 0);
+                // Only add to total if bill is not marked as complimentary payment method
+                if (!isBillComplimentary) {
+                  totalBillsComplimentary += bill_complimentary;
+                }
+              }
+            } catch (e) {
+              // bill_complimentary table might not exist, just use 0
+              bill_complimentary = 0;
+            }
+            
+            return {
+              bill_id: bill.bill_id,
+              bill_number: bill.bill_number,
+              label: bill.label,
+              subtotal: parseFloat(bill.subtotal || 0),
+              discount_total: parseFloat(bill.discount_total || 0),
+              complimentary_total: bill_complimentary,
+              service_charge_total: parseFloat(bill.service_charge_total || 0),
+              tax_total: parseFloat(bill.tax_total || 0),
+              grand_total: parseFloat(bill.grand_total || 0),
+              status: bill.status,
+              is_complimentary_payment: isBillComplimentary,
+              items: billItems
+            };
+          }));
+        }
+        
+        return {
+          order_id: row.order_id,
+          order_number: row.order_number,
+          date: row.date,
+          order_time: row.order_time,
+          table_id: row.table_id,
+          table_name: row.table_name,
+          discount: row.is_split ? totalBillsDiscount : parseFloat(row.discount_total || 0),
+          service_charge: row.is_split ? totalBillsServiceCharge : parseFloat(row.service_charge_total || 0),
+          tax: row.is_split ? totalBillsTax : parseFloat(row.tax_total || 0),
+          complimentary: row.is_split ? totalBillsComplimentary : parseFloat(row.complimentary_amount || 0),
+          is_complimentary: row.is_complimentary,
+          complimentary_reason: row.complimentary_reason,
+          total_revenue: parseFloat(row.total_revenue || 0),
+          grand_total: parseFloat(row.grand_total || 0),
+          is_split: row.is_split || false,
+          bills: bills,
+          items: row.items || [],
+        };
       }));
+      
+      return ordersWithBills;
     } catch (error) {
       console.error('❌ getDailyOrderDetails error:', error);
       throw error;

@@ -698,18 +698,25 @@ export default function ProfitLossReport({ storeId }: Props) {
 
       {/* DETAIL MODAL */}
       {selectedDate && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-        }}>
+        <div 
+          onClick={(e) => {
+            // Only close if clicking on the backdrop itself, not the modal content
+            if (e.target === e.currentTarget) {
+              setSelectedDate(null);
+            }
+          }}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+          }}>
           <div style={{
             backgroundColor: 'white',
             borderRadius: '0.5rem',
@@ -758,6 +765,84 @@ export default function ProfitLossReport({ storeId }: Props) {
                         </div>
                       </div>
 
+                      {/* Split Bills Section */}
+                      {order.is_split && order.bills && order.bills.length > 0 && (
+                        <div style={{ marginBottom: '1rem', padding: '1rem', backgroundColor: '#f0fdf4', borderRadius: '0.375rem', border: '1px solid #dcfce7' }}>
+                          <div style={{ fontWeight: 'bold', color: '#166534', marginBottom: '0.75rem' }}>📋 Split Bills:</div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
+                            {order.bills.map((bill: any) => (
+                              <div key={bill.bill_id} style={{ padding: '1rem', backgroundColor: 'white', borderRadius: '0.375rem', border: '1px solid #bbf7d0' }}>
+                                <div style={{ marginBottom: '0.5rem' }}>
+                                  <div style={{ fontWeight: 'bold', color: '#166534' }}>Bill {bill.bill_number}</div>
+                                  {bill.label && <div style={{ fontSize: '0.875rem', color: '#666' }}>Label: {bill.label}</div>}
+                                  {bill.is_complimentary_payment && (
+                                    <div style={{ fontSize: '0.75rem', color: '#fff', backgroundColor: '#dc2626', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', display: 'inline-block', marginTop: '0.25rem' }}>
+                                      🎁 Complimentary Payment
+                                    </div>
+                                  )}
+                                </div>
+                                
+                                {/* Bill Items */}
+                                {bill.items && bill.items.length > 0 && (
+                                  <div style={{ marginBottom: '0.75rem', paddingBottom: '0.75rem', borderBottom: '1px solid #e5e7eb' }}>
+                                    <div style={{ fontSize: '0.75rem', fontWeight: '600', color: '#666', marginBottom: '0.5rem' }}>Items:</div>
+                                    <div style={{ fontSize: '0.8rem' }}>
+                                      {bill.items.map((item: any, idx: number) => (
+                                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.25rem' }}>
+                                          <span>{item.product_name} x{item.qty}</span>
+                                          <span style={{ fontWeight: '500' }}>{formatCurrency(item.line_total)}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                                
+                                {/* Bill Summary */}
+                                <div style={{ fontSize: '0.875rem' }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.25rem' }}>
+                                    <span>Subtotal:</span>
+                                    <span>{formatCurrency(bill.subtotal)}</span>
+                                  </div>
+                                  {bill.discount_total > 0 && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.25rem', color: '#dc2626' }}>
+                                      <span>Diskon:</span>
+                                      <span>-{formatCurrency(bill.discount_total)}</span>
+                                    </div>
+                                  )}
+                                  {bill.complimentary_total > 0 && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.25rem', color: '#dc2626' }}>
+                                      <span>Complimentary:</span>
+                                      <span>-{formatCurrency(bill.complimentary_total)}</span>
+                                    </div>
+                                  )}
+                                  {bill.service_charge_total > 0 && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.25rem', color: '#059669' }}>
+                                      <span>Service Charge:</span>
+                                      <span>+{formatCurrency(bill.service_charge_total)}</span>
+                                    </div>
+                                  )}
+                                  {bill.tax_total > 0 && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.25rem', color: '#059669' }}>
+                                      <span>Pajak:</span>
+                                      <span>+{formatCurrency(bill.tax_total)}</span>
+                                    </div>
+                                  )}
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '0.5rem', borderTop: '1px solid #bbf7d0', fontWeight: 'bold', color: '#166534' }}>
+                                    <span>Total:</span>
+                                    <span>{formatCurrency(bill.grand_total)}</span>
+                                  </div>
+                                </div>
+                                
+                                {/* Status */}
+                                <div style={{ marginTop: '0.5rem', fontSize: '0.75rem', color: '#999' }}>
+                                  Status: <span style={{ color: bill.status === 'paid' ? '#16a34a' : '#dc2626', fontWeight: '600' }}>{bill.status}</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
                         <thead>
                           <tr style={{ backgroundColor: '#f3f4f6', borderBottom: '2px solid #d1d5db' }}>
@@ -792,6 +877,11 @@ export default function ProfitLossReport({ storeId }: Props) {
                         <div>
                           <strong>Service Charge:</strong> {formatCurrency(order.service_charge)}
                         </div>
+                        {order.is_complimentary && (
+                          <div style={{ gridColumn: 'span 4', padding: '0.75rem', backgroundColor: '#fef3c7', borderRadius: '0.375rem', border: '1px solid #fcd34d' }}>
+                            <strong style={{ color: '#92400e' }}>🎁 Complimentary</strong>
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
