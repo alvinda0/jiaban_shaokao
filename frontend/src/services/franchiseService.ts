@@ -38,7 +38,7 @@ const base = (storeId: string) => `/stores/${storeId}/franchise-products`
 const mapProduct = (dbProduct: any): FranchiseProduct => ({
   id: dbProduct.id,
   productName: dbProduct.product_name,
-  price: dbProduct.price,
+  price: typeof dbProduct.price === 'string' ? parseFloat(dbProduct.price) : dbProduct.price,
   storeId: dbProduct.store_id,
   storeName: dbProduct.store_name,
   createdAt: dbProduct.created_at,

@@ -2,12 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Save, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import franchiseProductService, { FranchiseProduct, PaginationMeta } from '@/services/franchiseService';
-import { getStores } from '@/services/store.service';
-
-interface Store {
-  id: string;
-  name: string;
-}
 
 interface FranchiseProductFormProps {
   onSuccess?: () => void;
@@ -28,11 +22,9 @@ export const FranchiseProductForm: React.FC<FranchiseProductFormProps> = ({
     hasNextPage: false,
     hasPrevPage: false
   });
-  const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
-  const [selectedStoreId, setSelectedStoreId] = useState<string>(currentStoreId || '');
   const [searchTerm, setSearchTerm] = useState('');
   const [pageSize, setPageSize] = useState(10);
   const [isSuperuser, setIsSuperuser] = useState(false);
@@ -41,40 +33,23 @@ export const FranchiseProductForm: React.FC<FranchiseProductFormProps> = ({
     price: null as any
   });
 
-  // Load stores and products on mount
+  // Load products on mount or when user changes
   useEffect(() => {
-    loadStores();
     // Check if user is superuser
     setIsSuperuser(user?.role === 'superuser');
   }, [user]);
 
   useEffect(() => {
-    if (selectedStoreId) {
+    if (currentStoreId) {
       loadProducts(1);
     }
-  }, [selectedStoreId]);
-
-  const loadStores = async () => {
-    try {
-      setLoading(true);
-      const response = await getStores();
-      
-      // response is ApiResponse<Store[]>, so response.data is Store[]
-      const storesList = Array.isArray(response?.data) ? response.data : [];
-      setStores(storesList);
-    } catch (error: any) {
-      console.error('Error loading stores:', error);
-      onError?.('Failed to load stores');
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [currentStoreId]);
 
   const loadProducts = async (page: number = 1) => {
-    if (!selectedStoreId) return;
+    if (!currentStoreId) return;
     try {
       setLoading(true);
-      const response = await franchiseProductService.getProducts(selectedStoreId, {
+      const response = await franchiseProductService.getProducts(currentStoreId, {
         page,
         limit: pageSize,
         search: searchTerm
@@ -102,12 +77,6 @@ export const FranchiseProductForm: React.FC<FranchiseProductFormProps> = ({
       price: null as any
     });
     setEditingId(null);
-    
-    // Pastikan stores sudah ter-load sebelum membuka modal
-    if (stores.length === 0) {
-      await loadStores();
-    }
-    
     setShowModal(true);
   };
 
@@ -127,8 +96,8 @@ export const FranchiseProductForm: React.FC<FranchiseProductFormProps> = ({
   };
 
   const handleSave = async () => {
-    if (!selectedStoreId) {
-      onError?.('Please select a store first');
+    if (!currentStoreId) {
+      onError?.('Store not selected');
       return;
     }
     try {
@@ -147,9 +116,9 @@ export const FranchiseProductForm: React.FC<FranchiseProductFormProps> = ({
       };
 
       if (editingId) {
-        await franchiseProductService.updateProduct(selectedStoreId, editingId, payload);
+        await franchiseProductService.updateProduct(currentStoreId, editingId, payload);
       } else {
-        await franchiseProductService.createProduct(selectedStoreId, payload);
+        await franchiseProductService.createProduct(currentStoreId, payload);
       }
 
       handleCloseModal();
@@ -163,12 +132,12 @@ export const FranchiseProductForm: React.FC<FranchiseProductFormProps> = ({
   };
 
   const handleDelete = async (productId: number) => {
-    if (!selectedStoreId) return;
+    if (!currentStoreId) return;
     if (!window.confirm('Are you sure you want to delete this product?')) return;
 
     try {
       setLoading(true);
-      await franchiseProductService.deleteProduct(selectedStoreId, productId);
+      await franchiseProductService.deleteProduct(currentStoreId, productId);
       // If current page has only 1 item and we delete it, go back to previous page
       if (products.length === 1 && pagination.hasPrevPage) {
         await loadProducts(pagination.page - 1);
@@ -184,7 +153,9 @@ export const FranchiseProductForm: React.FC<FranchiseProductFormProps> = ({
   };
 
   const handleSearch = () => {
-    loadProducts(1); // Reset to first page on search
+    if (currentStoreId) {
+      loadProducts(1); // Reset to first page on search
+    }
   };
 
   const handlePageSizeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -194,7 +165,7 @@ export const FranchiseProductForm: React.FC<FranchiseProductFormProps> = ({
   };
 
   useEffect(() => {
-    if (selectedStoreId && pageSize !== 10) {
+    if (currentStoreId && pageSize !== 10) {
       loadProducts(1);
     }
   }, [pageSize]);
@@ -203,7 +174,6 @@ export const FranchiseProductForm: React.FC<FranchiseProductFormProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ fontSize: '1.125rem', fontWeight: 600 }}>Products</h3>
         {isSuperuser && (
           <button
             onClick={handleAddNew}
@@ -217,6 +187,8 @@ export const FranchiseProductForm: React.FC<FranchiseProductFormProps> = ({
               color: 'white',
               border: 'none',
               borderRadius: '0.375rem',
+              fontSize: '0.875rem',
+              fontWeight: 500,
               cursor: loading ? 'not-allowed' : 'pointer',
               opacity: loading ? 0.5 : 1
             }}
@@ -232,32 +204,8 @@ export const FranchiseProductForm: React.FC<FranchiseProductFormProps> = ({
         )}
       </div>
 
-      {/* Store Selector & Search */}
+      {/* Search */}
       <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-end' }}>
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flex: 1 }}>
-          <label style={{ fontSize: '0.875rem', fontWeight: 500, whiteSpace: 'nowrap' }}>Store:</label>
-          <select
-            value={selectedStoreId}
-            onChange={e => setSelectedStoreId(e.target.value)}
-            disabled={loading}
-            style={{
-              padding: '0.5rem 0.75rem',
-              border: '1px solid #d1d5db',
-              borderRadius: '0.375rem',
-              fontSize: '0.875rem',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              opacity: loading ? 0.5 : 1
-            }}
-          >
-            <option value="">-- Select Store --</option>
-            {stores.map(store => (
-              <option key={store.id} value={store.id}>
-                {store.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
         {/* Search Input */}
         <div style={{ display: 'flex', gap: '0.5rem', flex: 1 }}>
           <input
@@ -266,28 +214,28 @@ export const FranchiseProductForm: React.FC<FranchiseProductFormProps> = ({
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             onKeyPress={e => e.key === 'Enter' && handleSearch()}
-            disabled={loading || !selectedStoreId}
+            disabled={loading || !currentStoreId}
             style={{
               flex: 1,
               padding: '0.5rem 0.75rem',
               border: '1px solid #d1d5db',
               borderRadius: '0.375rem',
               fontSize: '0.875rem',
-              opacity: loading || !selectedStoreId ? 0.5 : 1
+              opacity: loading || !currentStoreId ? 0.5 : 1
             }}
           />
           <button
             onClick={handleSearch}
-            disabled={loading || !selectedStoreId}
+            disabled={loading || !currentStoreId}
             style={{
               padding: '0.5rem 1rem',
               backgroundColor: '#6b7280',
               color: 'white',
               border: 'none',
               borderRadius: '0.375rem',
-              cursor: loading || !selectedStoreId ? 'not-allowed' : 'pointer',
+              cursor: loading || !currentStoreId ? 'not-allowed' : 'pointer',
               fontSize: '0.875rem',
-              opacity: loading || !selectedStoreId ? 0.5 : 1
+              opacity: loading || !currentStoreId ? 0.5 : 1
             }}
           >
             Search
