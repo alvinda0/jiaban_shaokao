@@ -18,6 +18,7 @@ const navItems: NavItem[] = [
   { label: 'Meja',       path: '/tables',    icon: '🪑', roles: ['superuser', 'admin', 'captain', 'owner'] },
   { label: 'Kategori',   path: '/categories',icon: '🗂️', roles: ['superuser', 'admin', 'captain', 'owner'] },
   { label: 'Produk',     path: '/products',  icon: '🍽️', roles: ['superuser', 'admin', 'captain', 'owner'] },
+  { label: 'Franchise Produk', path: '/franchises', icon: '🏢', roles: ['superuser', 'admin', 'owner'] },
   { label: 'Pajak',      path: '/taxes',     icon: '💰', roles: ['superuser', 'admin', 'captain', 'owner'] },
   { label: 'Orders',     path: '/orders',    icon: '🧾', roles: ['superuser', 'admin', 'captain', 'owner'] },
   { label: 'Kitchen',    path: '/kitchen',   icon: '👨‍🍳', roles: ['kitchen'] },

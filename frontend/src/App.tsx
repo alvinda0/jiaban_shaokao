@@ -10,6 +10,7 @@ import TablesPage from '@/pages/tables/TablesPage'
 import CategoriesPage from '@/pages/categories/CategoriesPage'
 import TaxesPage from '@/pages/taxes/TaxesPage'
 import ProductsPage from '@/pages/products/ProductsPage'
+import FranchiseManagement from '@/pages/FranchiseManagement'
 import OrdersPage from '@/pages/Orders'
 import ProfilePage from '@/pages/profile/ProfilePage'
 import ReportsPage from '@/pages/reports/ReportsPage'
@@ -36,6 +37,7 @@ function App() {
           <Route path="/tables"     element={<TablesPage />} />
           <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/products"   element={<ProductsPage />} />
+          <Route path="/franchises" element={<FranchiseManagement />} />
           <Route path="/taxes"      element={<TaxesPage />} />
           <Route path="/orders"     element={<OrdersPage />} />
           <Route path="/reports"    element={<ReportsPage />} />

@@ -20,6 +20,7 @@ const salesRoutes    = require('./sales.routes');
 const reportRoutes   = require('./report.routes');
 const dashboardRoutes = require('./dashboard.routes');
 const auditRoutes    = require('./audit.routes');
+const franchiseRoutes = require('./franchise.routes');
 
 router.use('/auth',                          authRoutes);
 router.use('/users',                         userRoutes);
@@ -31,6 +32,7 @@ router.use('/public/stores/:storeId/taxes',  taxPublicRoutes);
 router.use('/stores/:storeId/categories',    categoryRoutes);
 router.use('/stores/:storeId/taxes',         taxRoutes);
 router.use('/stores/:storeId/products',      productAdminRoutes);
+router.use('/stores/:storeId/franchise-products', franchiseRoutes);
 router.use('/stores/:storeId/orders',        orderAdminRoutes);
 router.use('/stores/:storeId/pin',           pinRoutes);
 router.use('/stores/:storeId/sales',         salesRoutes);
