@@ -32,6 +32,7 @@ export interface PaginationParams {
   page?: number;
   limit?: number;
   status?: string;
+  search?: string;
 }
 
 export interface PaginationMeta {
@@ -87,6 +88,7 @@ class FranchiseOrderService {
     if (params?.page) queryParams.append('page', params.page.toString());
     if (params?.limit) queryParams.append('limit', params.limit.toString());
     if (params?.status) queryParams.append('status', params.status);
+    if (params?.search) queryParams.append('search', params.search);
 
     const response = await api.get<PaginatedResponse<any>>(url, { params: Object.fromEntries(queryParams) });
     

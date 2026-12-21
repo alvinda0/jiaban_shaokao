@@ -10,6 +10,7 @@ class FranchiseOrderModel {
       const limit = Math.min(100, Math.max(1, parseInt(filters.limit) || 10));
       const offset = (page - 1) * limit;
       const status = filters.status || null;
+      const search = filters.search || null;
 
       let countQuery = 'SELECT COUNT(*) FROM franchise_orders WHERE store_id = $1';
       let query = `SELECT * FROM franchise_orders WHERE store_id = $1`;
@@ -20,6 +21,13 @@ class FranchiseOrderModel {
         countQuery += ` AND status = $${paramIndex}`;
         query += ` AND status = $${paramIndex}`;
         params.push(status);
+        paramIndex++;
+      }
+
+      if (search) {
+        countQuery += ` AND order_number ILIKE $${paramIndex}`;
+        query += ` AND order_number ILIKE $${paramIndex}`;
+        params.push(`%${search}%`);
         paramIndex++;
       }
 

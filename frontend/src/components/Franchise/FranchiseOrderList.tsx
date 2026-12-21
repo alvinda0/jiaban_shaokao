@@ -29,6 +29,7 @@ export const FranchiseOrderList: React.FC<FranchiseOrderListProps> = ({
   const [loading, setLoading] = useState(false);
   const [pageSize, setPageSize] = useState(10);
   const [statusFilter, setStatusFilter] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
   const [isSuperuser, setIsSuperuser] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [showCreator, setShowCreator] = useState(false);
@@ -52,7 +53,8 @@ export const FranchiseOrderList: React.FC<FranchiseOrderListProps> = ({
       const response = await franchiseOrderService.getOrders(currentStoreId, {
         page,
         limit: pageSize,
-        status: statusFilter || undefined
+        status: statusFilter || undefined,
+        search: searchTerm || undefined
       });
       setOrders(response.data.data || []);
       setPagination(response.data.pagination);
@@ -99,6 +101,12 @@ export const FranchiseOrderList: React.FC<FranchiseOrderListProps> = ({
     setStatusFilter(e.target.value);
     if (currentStoreId) {
       loadOrders(1);
+    }
+  };
+
+  const handleSearch = () => {
+    if (currentStoreId) {
+      loadOrders(1); // Reset to first page on search
     }
   };
 
@@ -158,6 +166,43 @@ export const FranchiseOrderList: React.FC<FranchiseOrderListProps> = ({
 
       {/* Filters */}
       <div className={styles.filtersContainer}>
+        {/* Search Input */}
+        <div style={{ display: 'flex', gap: '0.5rem', flex: 1, minWidth: '300px' }}>
+          <input
+            type="text"
+            placeholder="Search orders by number..."
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+            onKeyPress={e => e.key === 'Enter' && handleSearch()}
+            disabled={loading || !currentStoreId}
+            style={{
+              flex: 1,
+              padding: '0.5rem 0.75rem',
+              border: '1px solid #d1d5db',
+              borderRadius: '0.375rem',
+              fontSize: '0.875rem',
+              opacity: loading || !currentStoreId ? 0.5 : 1
+            }}
+          />
+          <button
+            onClick={handleSearch}
+            disabled={loading || !currentStoreId}
+            style={{
+              padding: '0.5rem 1rem',
+              backgroundColor: '#6b7280',
+              color: 'white',
+              border: 'none',
+              borderRadius: '0.375rem',
+              cursor: loading || !currentStoreId ? 'not-allowed' : 'pointer',
+              fontSize: '0.875rem',
+              opacity: loading || !currentStoreId ? 0.5 : 1,
+              fontWeight: 500
+            }}
+          >
+            Search
+          </button>
+        </div>
+
         <div className={styles.filterGroup}>
           <label className={styles.label}>Status:</label>
           <select

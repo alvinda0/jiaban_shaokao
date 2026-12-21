@@ -30,14 +30,15 @@ export const FranchiseOrderCreator: React.FC<FranchiseOrderCreatorProps> = ({
 
   useEffect(() => {
     loadProducts();
-  }, [storeId]);
+  }, [storeId, searchTerm]);
 
   const loadProducts = async () => {
     try {
       setLoading(true);
       const response = await franchiseProductService.getProducts(storeId, { 
         page: 1, 
-        limit: 100 
+        limit: 100,
+        search: searchTerm || undefined
       });
       setProducts(response.data.data || []);
     } catch (error: any) {
@@ -47,13 +48,8 @@ export const FranchiseOrderCreator: React.FC<FranchiseOrderCreatorProps> = ({
     }
   };
 
-  // Filter products by search
-  const filteredProducts = products.filter(product => {
-    const matchesSearch = product.productName
-      .toLowerCase()
-      .includes(searchTerm.toLowerCase());
-    return matchesSearch;
-  });
+  // Products are already filtered from server, no need for client-side filtering
+  const filteredProducts = products;
 
   const handleAddToCart = (product: FranchiseProduct) => {
     const existingItem = cartItems.find(item => item.productId === product.id);
