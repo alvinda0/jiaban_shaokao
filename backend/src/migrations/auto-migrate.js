@@ -69,6 +69,18 @@ const migrations = [
     `
   },
   {
+    id: '053_add_pb1_percentage_to_franchise_orders',
+    name: 'Add pb1_percentage column to franchise_orders table',
+    sql: `
+      -- Add pb1_percentage column to franchise_orders table
+      ALTER TABLE franchise_orders
+      ADD COLUMN IF NOT EXISTS pb1_percentage DECIMAL(5, 2) DEFAULT 10.00;
+
+      -- Create index on pb1_percentage
+      CREATE INDEX IF NOT EXISTS idx_franchise_orders_pb1_percentage ON franchise_orders(pb1_percentage);
+    `
+  },
+  {
     id: '066_alter_table_type_to_varchar',
     name: 'Convert table_type ENUM to VARCHAR',
     sql: `

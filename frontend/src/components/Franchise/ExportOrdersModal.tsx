@@ -47,7 +47,7 @@ export const ExportOrdersModal: React.FC<ExportOrdersModalProps> = ({
 
       // Transform data for Excel
       const transformedData = transformToExcelFormat(response.data);
-      generateExcel(transformedData, startDate, endDate);
+      generateExcel(transformedData, startDate, endDate, response.data);
       onClose();
     } catch (error: any) {
       onError?.(error.response?.data?.message || 'Failed to export orders');
@@ -60,10 +60,14 @@ export const ExportOrdersModal: React.FC<ExportOrdersModalProps> = ({
     // Get all unique product names and dates
     const allDates = new Set<string>();
     const allProducts = new Map<string, any>();
+    const ordersByDate = new Map<string, any>();
 
     orders.forEach((order: any) => {
       if (order.order_date) {
         allDates.add(order.order_date);
+        if (!ordersByDate.has(order.order_date)) {
+          ordersByDate.set(order.order_date, order);
+        }
       }
       if (order.items && Array.isArray(order.items)) {
         order.items.forEach((item: any) => {
@@ -76,6 +80,16 @@ export const ExportOrdersModal: React.FC<ExportOrdersModalProps> = ({
 
     const sortedDates = Array.from(allDates).sort();
     const sortedProducts = Array.from(allProducts.keys()).sort();
+    
+    // Store for use in generateExcel
+    (transformToExcelFormat as any).dateColumnInfo = sortedDates.map((date: string) => ({
+      date,
+      dateStr: new Date(date).toLocaleDateString('id-ID', { 
+        year: '2-digit', 
+        month: '2-digit', 
+        day: '2-digit' 
+      })
+    }));
 
     // Create data matrix
     const data: any[] = [];
@@ -88,19 +102,14 @@ export const ExportOrdersModal: React.FC<ExportOrdersModalProps> = ({
     data.push([]);
 
     // Header row with dates (qty columns only for each date)
-    const headerRow = ['No', 'Menu', 'Harga/Qty'];
-    const dateColumnInfo: Array<{ date: string; dateStr: string }> = [];
-    sortedDates.forEach(date => {
-      const dateStr = new Date(date).toLocaleDateString('id-ID', { 
-        year: '2-digit', 
-        month: '2-digit', 
-        day: '2-digit' 
-      });
-      dateColumnInfo.push({ date, dateStr });
-      headerRow.push(dateStr); // qty column only
+    const headerRow = ['No', 'Menu', 'Harga/Qty', 'PB1 %', 'Nominal PB1'];
+    const dateColumnInfo = (transformToExcelFormat as any).dateColumnInfo;
+    dateColumnInfo.forEach((dateInfo: any) => {
+      headerRow.push(dateInfo.dateStr); // qty column only
     });
     headerRow.push('Total Qty');
     headerRow.push('Total Harga');
+    headerRow.push('Total + Pajak');
     data.push(headerRow);
 
     // Data rows with no
@@ -122,10 +131,19 @@ export const ExportOrdersModal: React.FC<ExportOrdersModalProps> = ({
 
       const row: any[] = [rowNum++, productName, productPrice > 0 ? `Rp ${productPrice.toLocaleString('id-ID')}` : ''];
       
+      // Get PB1% dari first order (akan sama untuk semua product dalam order yang sama)
+      const firstOrder = orders[0];
+      const pb1Percentage = firstOrder?.pb1_percentage || 10;
+      row.push(`${pb1Percentage}%`);
+      
+      // Calculate Nominal PB1 and push right after PB1%
+      const nominalPB1PerUnit = productPrice > 0 ? (productPrice * pb1Percentage) / 100 : 0;
+      row.push(nominalPB1PerUnit > 0 ? nominalPB1PerUnit : '');
+      
       let productTotalQty = 0;
       let productTotalPrice = 0;
 
-      dateColumnInfo.forEach((dateInfo, dateIdx) => {
+      dateColumnInfo.forEach((dateInfo: any, dateIdx: number) => {
         if (!totals[dateIdx]) {
           totals[dateIdx] = { qty: 0, price: 0 };
         }
@@ -148,45 +166,86 @@ export const ExportOrdersModal: React.FC<ExportOrdersModalProps> = ({
 
       row.push(productTotalQty > 0 ? productTotalQty : '');
       row.push(productTotalPrice > 0 ? productTotalPrice : '');
+      
+      // Calculate Nominal PB1 dan Total + Pajak
+      const nominalPB1 = (productTotalPrice * pb1Percentage) / 100;
+      const totalWithPajak = productTotalPrice + nominalPB1;
+      
+      row.push(totalWithPajak > 0 ? totalWithPajak : '');
+      
       data.push(row);
     });
 
     // Add total row
-    const totalRow: any[] = ['', 'TOTAL KESELURUHAN', ''];
+    const totalRow: any[] = ['', 'TOTAL KESELURUHAN', '', ''];
     let grandTotalQty = 0;
     let grandTotalPrice = 0;
+    let grandNominalPB1 = 0;
+    let grandTotalWithPajak = 0;
 
-    dateColumnInfo.forEach((_, idx) => {
-      totalRow.push(totals[idx]?.qty > 0 ? totals[idx].qty : '');
+    // Calculate grand total nominal PB1 dan total dengan pajak
+    const firstOrder = orders[0];
+    const pb1Percentage = firstOrder?.pb1_percentage || 10;
+
+    // Add Nominal PB1 total (after PB1% column)
+    dateColumnInfo.forEach((_: any, idx: number) => {
       grandTotalQty += totals[idx]?.qty || 0;
       grandTotalPrice += totals[idx]?.price || 0;
     });
+    
+    grandNominalPB1 = (grandTotalPrice * pb1Percentage) / 100;
+    totalRow.push(grandNominalPB1 > 0 ? grandNominalPB1 : '');
 
+    // Add date columns with quantities
+    dateColumnInfo.forEach((_: any, idx: number) => {
+      totalRow.push(totals[idx]?.qty > 0 ? totals[idx].qty : '');
+    });
+
+    // Add totals at the end
     totalRow.push(grandTotalQty > 0 ? grandTotalQty : '');
     totalRow.push(grandTotalPrice > 0 ? grandTotalPrice : '');
+    
+    grandTotalWithPajak = grandTotalPrice + grandNominalPB1;
+    totalRow.push(grandTotalWithPajak > 0 ? grandTotalWithPajak : '');
+    
     data.push(totalRow);
 
     return data;
   };
 
-  const generateExcel = (data: any[], startDate: string, endDate: string) => {
-    const ws = XLSX.utils.aoa_to_sheet(data);
+  const generateExcel = (data: any[], startDate: string, endDate: string, rawOrders: any[]) => {
+    // Create workbook with 2 sheets: summary dan detail
+    const wb = XLSX.utils.book_new();
 
-    // Set column widths
-    ws['!cols'] = [
-      { wch: 5 },   // No
-      { wch: 15 },  // Menu
-      { wch: 12 },  // Harga/Qty
-      ...Array(Math.max(0, (data[3]?.length || 0) - 3)).fill({ wch: 10 })
+    // Sheet 1: Summary (existing format)
+    const ws1 = XLSX.utils.aoa_to_sheet(data);
+    
+    // Get number of date columns from stored value
+    const dateColumnInfo = (transformToExcelFormat as any).dateColumnInfo || [];
+    const numDateColumns = dateColumnInfo.length;
+    
+    ws1['!cols'] = [
+      { wch: 5 },   // No (col 0)
+      { wch: 15 },  // Menu (col 1)
+      { wch: 12 },  // Harga/Qty (col 2)
+      { wch: 8 },   // PB1 % (col 3)
+      { wch: 15 },  // Nominal PB1 (col 4)
+      ...Array(numDateColumns).fill({ wch: 10 }), // Date columns
+      { wch: 12 },  // Total Qty
+      { wch: 15 },  // Total Harga
+      { wch: 15 }   // Total + Pajak
     ];
 
-    // Format cells
-    const wsRange = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+    // Format cells for summary sheet
+    const wsRange = XLSX.utils.decode_range(ws1['!ref'] || 'A1');
+    const headerColCount = data[3]?.length || 0; // Total columns
+    const totalHargaCol = headerColCount - 2; // Total Harga column
+    const totalWithPajakCol = headerColCount - 1; // Total + Pajak column
     
     for (let row = wsRange.s.r; row <= wsRange.e.r; row++) {
       for (let col = wsRange.s.c; col <= wsRange.e.c; col++) {
         const cellAddress = XLSX.utils.encode_cell({ r: row, c: col });
-        const cell = ws[cellAddress];
+        const cell = ws1[cellAddress];
 
         if (!cell) continue;
 
@@ -212,14 +271,20 @@ export const ExportOrdersModal: React.FC<ExportOrdersModalProps> = ({
           } else if (col === 2) {
             // Harga/Qty - Teal
             cell.fill = { patternType: 'solid', fgColor: { rgb: '00B0F0' } };
-          } else if (col === wsRange.e.c - 1) {
+          } else if (col === 3) {
+            // PB1 % - Purple
+            cell.fill = { patternType: 'solid', fgColor: { rgb: '7030A0' } };
+          } else if (col === 4) {
+            // Nominal PB1 - Yellow/Gold
+            cell.fill = { patternType: 'solid', fgColor: { rgb: 'F4B183' } };
+          } else if (col === totalHargaCol) {
             // Total Harga - Orange
             cell.fill = { patternType: 'solid', fgColor: { rgb: 'FF8C42' } };
-          } else if (col === wsRange.e.c) {
-            // Total Qty - Green
-            cell.fill = { patternType: 'solid', fgColor: { rgb: '70AD47' } };
+          } else if (col === totalWithPajakCol) {
+            // Total + Pajak - Red/Pink
+            cell.fill = { patternType: 'solid', fgColor: { rgb: 'E74C3C' } };
           } else {
-            // Date columns - Blue gradient
+            // Date columns and Total Qty - Blue gradient
             cell.fill = { patternType: 'solid', fgColor: { rgb: '5B9BD5' } };
           }
         }
@@ -249,13 +314,123 @@ export const ExportOrdersModal: React.FC<ExportOrdersModalProps> = ({
     }
 
     // Merge cells for title
-    ws['!merges'] = [
+    ws1['!merges'] = [
       { s: { r: 0, c: 0 }, e: { r: 0, c: wsRange.e.c } },
       { s: { r: 1, c: 0 }, e: { r: 1, c: wsRange.e.c } }
     ];
 
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Orders');
+    // Sheet 2: Detail Orders (dengan PB1%)
+    const detailData: any[] = [];
+    
+    // Add header
+    detailData.push(['DETAIL PESANAN FRANCHISE']);
+    detailData.push([
+      `Periode ${new Date(startDate).toLocaleDateString('id-ID')} - ${new Date(endDate).toLocaleDateString('id-ID')}`
+    ]);
+    detailData.push([]);
+
+    // Column headers
+    const detailHeader = ['No', 'No Order', 'Tanggal', 'Nominal Sebelum PB1', 'PB1 %', 'Nominal PB1', 'Total', 'Dibayar', 'Status'];
+    detailData.push(detailHeader);
+
+    // Data rows - satu row per order
+    let detailRowNum = 1;
+    rawOrders.forEach((order: any) => {
+      const statusText = order.status === 'paid' ? 'BAYAR' : 'UTANG';
+      const dateStr = order.order_date 
+        ? new Date(order.order_date).toLocaleDateString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit' })
+        : '-';
+      
+      const totalAmount = order.total_amount || 0;
+      const pb1Percentage = order.pb1_percentage || 10;
+      const pb1Amount = (totalAmount * pb1Percentage) / 100;
+      
+      detailData.push([
+        detailRowNum++,
+        order.order_number,
+        dateStr,
+        totalAmount,
+        pb1Percentage,
+        pb1Amount,
+        totalAmount,
+        order.paid_amount || 0,
+        statusText
+      ]);
+    });
+
+    XLSX.utils.book_append_sheet(wb, ws1, 'Ringkasan');
+
+    // If we have detail data, add it
+    if (detailData.length > 4) {
+      const ws2 = XLSX.utils.aoa_to_sheet(detailData);
+      ws2['!cols'] = [
+        { wch: 5 },   // No
+        { wch: 15 },  // No Order
+        { wch: 12 },  // Tanggal
+        { wch: 18 },  // Nominal Sebelum PB1
+        { wch: 10 },  // PB1 %
+        { wch: 15 },  // Nominal PB1
+        { wch: 15 },  // Total
+        { wch: 15 },  // Dibayar
+        { wch: 12 }   // Status
+      ];
+
+      // Format cells for detail sheet
+      const detailRange = XLSX.utils.decode_range(ws2['!ref'] || 'A1');
+      
+      for (let row = detailRange.s.r; row <= detailRange.e.r; row++) {
+        for (let col = detailRange.s.c; col <= detailRange.e.c; col++) {
+          const cellAddress = XLSX.utils.encode_cell({ r: row, c: col });
+          const cell = ws2[cellAddress];
+
+          if (!cell) continue;
+
+          // Header styling (row 0 - title)
+          if (row === 0) {
+            cell.fill = { patternType: 'solid', fgColor: { rgb: '1F4E78' } };
+            cell.font = { color: { rgb: 'FFFFFF' }, bold: true, size: 12 };
+            cell.alignment = { horizontal: 'center', vertical: 'center' };
+          }
+
+          // Column header styling (row 3)
+          if (row === 3) {
+            cell.fill = { patternType: 'solid', fgColor: { rgb: '366092' } };
+            cell.font = { color: { rgb: 'FFFFFF' }, bold: true };
+            cell.alignment = { horizontal: 'center', vertical: 'center' };
+          }
+
+          // Data rows formatting
+          if (row > 3) {
+            if (col > 1) {
+              // Right align for numbers
+              cell.alignment = { horizontal: 'right', vertical: 'center' };
+              
+              // Format as currency for numeric columns (except PB1%)
+              if (col !== 4 && typeof cell.v === 'number' && cell.v > 0) {
+                cell.numFmt = '#,##0';
+              }
+              
+              // Format PB1% with decimal
+              if (col === 4 && typeof cell.v === 'number') {
+                cell.numFmt = '0.00';
+              }
+            } else {
+              cell.alignment = { horizontal: 'center', vertical: 'center' };
+            }
+          }
+
+          // Merge cells for title in detail sheet
+          ws2['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: detailRange.e.c } },
+            { s: { r: 1, c: 0 }, e: { r: 1, c: detailRange.e.c } }
+          ];
+        }
+      }
+
+      XLSX.utils.book_append_sheet(wb, ws2, 'Detail');
+    } else {
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([]), 'Detail');
+    }
 
     const fileName = `Order_${new Date(startDate).toLocaleDateString('id-ID')}__${new Date(endDate).toLocaleDateString('id-ID')}.xlsx`;
     XLSX.writeFile(wb, fileName);

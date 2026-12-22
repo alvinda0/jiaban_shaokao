@@ -106,10 +106,10 @@ class FranchiseOrderModel {
 
         // Create order with custom orderDate if provided
         const orderResult = await client.query(
-          `INSERT INTO franchise_orders (store_id, order_number, total_amount, notes, status, order_date)
-           VALUES ($1, $2, $3, $4, $5, $6)
+          `INSERT INTO franchise_orders (store_id, order_number, total_amount, notes, status, order_date, pb1_percentage)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
            RETURNING *`,
-          [storeId, orderNumber, totalAmount, notes || null, 'unpaid', orderDate || new Date().toISOString().split('T')[0]]
+          [storeId, orderNumber, totalAmount, notes || null, 'unpaid', orderDate || new Date().toISOString().split('T')[0], 10.00]
         );
 
         const order = orderResult.rows[0];
@@ -184,12 +184,29 @@ class FranchiseOrderModel {
   // Update order
   static async updateOrder(orderId, storeId, orderData) {
     try {
-      const { notes } = orderData;
+      const { notes, pb1_percentage } = orderData;
 
-      const result = await pool.query(
-        `UPDATE franchise_orders SET notes = COALESCE($1, notes), updated_at = CURRENT_TIMESTAMP WHERE id = $2 AND store_id = $3 RETURNING *`,
-        [notes, orderId, storeId]
-      );
+      let query = `UPDATE franchise_orders SET `;
+      const params = [];
+      let paramIndex = 1;
+
+      if (notes !== undefined) {
+        query += `notes = $${paramIndex}`;
+        params.push(notes);
+        paramIndex++;
+      }
+
+      if (pb1_percentage !== undefined) {
+        if (params.length > 0) query += `, `;
+        query += `pb1_percentage = $${paramIndex}`;
+        params.push(pb1_percentage);
+        paramIndex++;
+      }
+
+      query += `, updated_at = CURRENT_TIMESTAMP WHERE id = $${paramIndex} AND store_id = $${paramIndex + 1} RETURNING *`;
+      params.push(orderId, storeId);
+
+      const result = await pool.query(query, params);
 
       if (result.rows.length === 0) {
         throw new Error('Order not found');
@@ -356,6 +373,7 @@ class FranchiseOrderModel {
           fo.status,
           fo.total_amount,
           fo.paid_amount,
+          fo.pb1_percentage,
           json_agg(
             json_build_object(
               'productName', foi.product_name,
@@ -392,7 +410,7 @@ class FranchiseOrderModel {
         params.push(status);
       }
 
-      query += ` GROUP BY fo.id, fo.order_number, fo.order_date, fo.status, fo.total_amount, fo.paid_amount
+      query += ` GROUP BY fo.id, fo.order_number, fo.order_date, fo.status, fo.total_amount, fo.paid_amount, fo.pb1_percentage
                  ORDER BY fo.order_date DESC, fo.id DESC`;
 
       const result = await pool.query(query, params);

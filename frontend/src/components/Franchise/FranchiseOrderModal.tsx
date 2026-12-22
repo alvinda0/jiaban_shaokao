@@ -115,7 +115,7 @@ export const FranchiseOrderModal: React.FC<FranchiseOrderModalProps> = ({
           <h3 style={{ fontSize: '0.875rem', fontWeight: 700, color: '#111827', textTransform: 'uppercase', letterSpacing: '0.5px', margin: '0 0 1rem 0' }}>
             Informasi Pesanan
           </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '1.5rem' }}>
             <div>
               <p style={{ fontSize: '0.75rem', color: '#6b7280', fontWeight: 500, marginBottom: '0.25rem' }}>Status Pesanan</p>
               <span
@@ -142,6 +142,12 @@ export const FranchiseOrderModal: React.FC<FranchiseOrderModalProps> = ({
               <p style={{ fontSize: '0.75rem', color: '#6b7280', fontWeight: 500, marginBottom: '0.25rem' }}>Total Pesanan</p>
               <p style={{ fontSize: '1rem', fontWeight: 700, color: '#111827', margin: 0 }}>
                 {formatCurrency(orderData.totalAmount || 0)}
+              </p>
+            </div>
+            <div>
+              <p style={{ fontSize: '0.75rem', color: '#6b7280', fontWeight: 500, marginBottom: '0.25rem' }}>PB1 %</p>
+              <p style={{ fontSize: '1rem', fontWeight: 700, color: '#111827', margin: 0 }}>
+                {orderData.pb1_percentage}%
               </p>
             </div>
           </div>

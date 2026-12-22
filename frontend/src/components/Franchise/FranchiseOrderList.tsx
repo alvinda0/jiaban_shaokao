@@ -227,6 +227,7 @@ export const FranchiseOrderList: React.FC<FranchiseOrderListProps> = ({
               <th className={styles.th}>Order Date</th>
               <th className={`${styles.th} ${styles.rightAlign}`}>Total</th>
               <th className={`${styles.th} ${styles.rightAlign}`}>Paid</th>
+              <th className={`${styles.th} ${styles.rightAlign}`}>PB1 %</th>
               <th className={`${styles.th} ${styles.center}`}>Status</th>
               <th className={`${styles.th} ${styles.center}`}>Actions</th>
             </tr>
@@ -234,7 +235,7 @@ export const FranchiseOrderList: React.FC<FranchiseOrderListProps> = ({
           <tbody className={styles.tbody}>
             {orders.length === 0 ? (
               <tr>
-                <td colSpan={6} className={styles.empty}>
+                <td colSpan={7} className={styles.empty}>
                   {loading ? 'Loading...' : 'No orders found'}
                 </td>
               </tr>
@@ -252,6 +253,9 @@ export const FranchiseOrderList: React.FC<FranchiseOrderListProps> = ({
                   </td>
                   <td className={`${styles.td} ${styles.rightAlign}`}>
                     {formatCurrency(order.paidAmount || 0)}
+                  </td>
+                  <td className={`${styles.td} ${styles.rightAlign}`}>
+                    {order.pb1_percentage}%
                   </td>
                   <td className={`${styles.td} ${styles.center}`}>
                     <span className={`${styles.statusBadge} ${order.status === 'paid' ? styles.statusPaid : styles.statusUnpaid}`}>

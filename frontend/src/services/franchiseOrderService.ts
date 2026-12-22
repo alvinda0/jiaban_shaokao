@@ -20,6 +20,7 @@ export interface FranchiseOrder {
   status: 'unpaid' | 'paid';
   totalAmount?: number;
   paidAmount?: number;
+  pb1_percentage?: number; // PB1 percentage (default 10%)
   orderDate?: string; // Date when order is for (YYYY-MM-DD)
   notes?: string;
   items?: FranchiseOrderItem[];
@@ -61,6 +62,7 @@ const mapOrder = (dbOrder: any): FranchiseOrder => ({
   status: dbOrder.status as 'unpaid' | 'paid',
   totalAmount: typeof dbOrder.total_amount === 'string' ? parseFloat(dbOrder.total_amount) : dbOrder.total_amount,
   paidAmount: typeof dbOrder.paid_amount === 'string' ? parseFloat(dbOrder.paid_amount) : dbOrder.paid_amount,
+  pb1_percentage: typeof dbOrder.pb1_percentage === 'string' ? parseFloat(dbOrder.pb1_percentage) : dbOrder.pb1_percentage,
   orderDate: dbOrder.order_date,
   notes: dbOrder.notes,
   createdBy: dbOrder.created_by,
