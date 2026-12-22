@@ -136,9 +136,9 @@ export const ExportOrdersModal: React.FC<ExportOrdersModalProps> = ({
       const pb1Percentage = firstOrder?.pb1_percentage || 10;
       row.push(`${pb1Percentage}%`);
       
-      // Calculate Nominal PB1 and push right after PB1%
-      const nominalPB1PerUnit = productPrice > 0 ? (productPrice * pb1Percentage) / 100 : 0;
-      row.push(nominalPB1PerUnit > 0 ? nominalPB1PerUnit : '');
+      // Placeholder for Nominal PB1 - will be filled after calculating total
+      const nominalPB1Index = row.length;
+      row.push(''); // Placeholder
       
       let productTotalQty = 0;
       let productTotalPrice = 0;
@@ -167,9 +167,12 @@ export const ExportOrdersModal: React.FC<ExportOrdersModalProps> = ({
       row.push(productTotalQty > 0 ? productTotalQty : '');
       row.push(productTotalPrice > 0 ? productTotalPrice : '');
       
-      // Calculate Nominal PB1 dan Total + Pajak
+      // Calculate Nominal PB1 dari total dan Total + Pajak
       const nominalPB1 = (productTotalPrice * pb1Percentage) / 100;
       const totalWithPajak = productTotalPrice + nominalPB1;
+      
+      // Fill in the Nominal PB1 value at the correct position
+      row[nominalPB1Index] = nominalPB1 > 0 ? nominalPB1 : '';
       
       row.push(totalWithPajak > 0 ? totalWithPajak : '');
       
