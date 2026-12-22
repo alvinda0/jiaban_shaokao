@@ -1,6 +1,7 @@
 import { useAuthStore } from '@/store/authStore'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useState, useRef, useEffect } from 'react'
+import { Menu } from 'lucide-react'
 import StoreSelector from './StoreSelector'
 import styles from './Header.module.css'
 
@@ -20,7 +21,11 @@ const PAGE_TITLES: Record<string, string> = {
   '/reports': 'Laporan',
 }
 
-export default function Header() {
+interface HeaderProps {
+  onToggleSidebar?: () => void
+}
+
+export default function Header({ onToggleSidebar }: HeaderProps) {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, clearAuth } = useAuthStore()
@@ -61,6 +66,17 @@ export default function Header() {
   return (
     <header className={styles.header}>
       <div className={styles.left}>
+        {/* Hamburger Menu - Mobile */}
+        {onToggleSidebar && (
+          <button 
+            className={styles.hamburger}
+            onClick={onToggleSidebar}
+            aria-label="Toggle sidebar"
+          >
+            <Menu size={24} />
+          </button>
+        )}
+
         {/* Page Title */}
         <h1 className={styles.pageTitle}>{pageTitle}</h1>
         

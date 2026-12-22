@@ -1,198 +1,251 @@
+/* Container */
 .container {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
+/* Header */
 .header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
 }
 
 .title {
-  font-size: 1.5rem;
+  font-size: 24px;
   font-weight: 700;
   color: #111827;
+  margin: 0;
+  letter-spacing: -0.5px;
 }
 
-.addButton {
+/* Tabs */
+.tabsContainer {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  background-color: #3b82f6;
-  color: white;
-  border: none;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
+  gap: 8px;
+  border-bottom: 1px solid #d1d5db;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 0;
+}
+
+.tab {
+  padding: 12px 16px;
+  font-size: 14px;
   font-weight: 500;
+  border: none;
+  background-color: transparent;
   cursor: pointer;
-  transition: background-color 0.15s;
-}
-
-.addButton:hover {
-  background-color: #2563eb;
-}
-
-.addButton:disabled {
-  background-color: #9ca3af;
-  cursor: not-allowed;
-}
-
-.listContainer {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.card {
-  background-color: white;
-  border: 1px solid #e5e7eb;
-  border-radius: 0.375rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  transition: box-shadow 0.15s;
-  overflow: hidden;
-}
-
-.card:hover {
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-}
-
-.cardHeader {
-  padding: 1rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
-}
-
-.cardContent {
-  flex: 1;
-}
-
-.cardTitle {
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: #111827;
-}
-
-.cardSubtitle {
-  font-size: 0.875rem;
   color: #6b7280;
-  margin-top: 0.25rem;
-}
-
-.cardActions {
-  display: flex;
-  gap: 0.5rem;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s ease;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
-.iconButton {
-  background: none;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  padding: 0.25rem;
-  transition: color 0.15s;
+.tab:hover {
+  color: #1f2937;
 }
 
-.editButton {
+.tabActive {
   color: #3b82f6;
+  border-bottom-color: #3b82f6;
 }
 
-.editButton:hover {
-  color: #1d4ed8;
-}
-
-.editButton:disabled {
-  color: #d1d5db;
-  cursor: not-allowed;
-}
-
-.deleteButton {
-  color: #ef4444;
-}
-
-.deleteButton:hover {
-  color: #dc2626;
-}
-
-.deleteButton:disabled {
-  color: #d1d5db;
-  cursor: not-allowed;
-}
-
-.expandButton {
-  color: #6b7280;
-}
-
-.expandButton:hover {
-  color: #111827;
-}
-
-.cardDetails {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 0.75rem;
-  margin-top: 0.75rem;
-  font-size: 0.875rem;
-}
-
-.detailItem {
+/* Notification */
+.notification {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  border: 1px solid;
+  animation: slideIn 0.3s ease-out;
 }
 
-.detailLabel {
-  color: #6b7280;
-  font-size: 0.75rem;
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.detailValue {
-  font-weight: 600;
-  color: #111827;
-}
-
-.statusBadge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  margin-top: 0.25rem;
-}
-
-.statusActive {
+.notificationSuccess {
   background-color: #dcfce7;
   color: #166534;
+  border-color: #bbf7d0;
 }
 
-.statusInactive {
+.notificationError {
   background-color: #fee2e2;
   color: #991b1b;
+  border-color: #fecaca;
 }
 
-.statusSuspended {
-  background-color: #fef3c7;
-  color: #92400e;
+.notificationIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
-.productsSection {
-  border-top: 1px solid #e5e7eb;
-  padding: 1rem;
-  background-color: #f9fafb;
+.notificationText {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
 }
 
-.empty {
-  background-color: #f9fafb;
-  padding: 1.5rem;
-  border-radius: 0.375rem;
-  border: 1px solid #e5e7eb;
-  text-align: center;
-  color: #9ca3af;
+/* Tab Content */
+.tabContent {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+  animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Responsive - Tablet (768px and up) */
+@media (min-width: 768px) {
+  .container {
+    gap: 20px;
+  }
+
+  .header {
+    margin-bottom: 12px;
+  }
+
+  .title {
+    font-size: 28px;
+  }
+
+  .tabsContainer {
+    gap: 12px;
+  }
+
+  .tab {
+    padding: 14px 20px;
+    font-size: 15px;
+  }
+
+  .notification {
+    gap: 14px;
+    padding: 14px 18px;
+  }
+
+  .notificationText {
+    font-size: 15px;
+  }
+}
+
+/* Responsive - Desktop (1024px and up) */
+@media (min-width: 1024px) {
+  .container {
+    gap: 24px;
+  }
+
+  .header {
+    margin-bottom: 16px;
+  }
+
+  .title {
+    font-size: 32px;
+  }
+
+  .tabsContainer {
+    gap: 16px;
+  }
+
+  .tab {
+    padding: 16px 24px;
+    font-size: 16px;
+  }
+
+  .notification {
+    gap: 16px;
+    padding: 16px 20px;
+  }
+
+  .notificationText {
+    font-size: 16px;
+  }
+}
+
+/* Mobile (< 768px) - Default */
+@media (max-width: 767px) {
+  .container {
+    gap: 12px;
+  }
+
+  .header {
+    margin-bottom: 4px;
+  }
+
+  .title {
+    font-size: 18px;
+  }
+
+  .tabsContainer {
+    gap: 4px;
+    padding-bottom: 0;
+  }
+
+  .tab {
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+
+  .notification {
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 4px;
+    flex-direction: column;
+  }
+
+  .notificationIcon {
+    margin-top: 0;
+  }
+
+  .notificationText {
+    font-size: 12px;
+  }
+}
+
+/* Small Mobile (< 480px) */
+@media (max-width: 479px) {
+  .container {
+    gap: 10px;
+  }
+
+  .title {
+    font-size: 16px;
+  }
+
+  .tab {
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  .notification {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .notificationText {
+    font-size: 11px;
+  }
 }

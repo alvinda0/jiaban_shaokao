@@ -37,6 +37,7 @@
   font-size: 1.5rem;
   font-weight: 700;
   color: #111827;
+  margin: 0;
 }
 
 .closeButton {
@@ -53,6 +54,77 @@
 
 .closeButton:hover {
   color: #111827;
+}
+
+/* Header Controls - Order Date and Search */
+.headerControls {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem;
+  border-bottom: 1px solid #e5e7eb;
+  flex-shrink: 0;
+  background-color: #f9fafb;
+}
+
+.orderDateContainer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.dateLabel {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+.dateInput {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  font-family: inherit;
+  transition: border-color 0.15s;
+}
+
+.dateInput:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.searchContainerHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.searchIcon {
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+.searchInputHeader {
+  flex: 1;
+  padding: 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.searchInputHeader:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.searchInputHeader:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .content {
@@ -150,9 +222,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.75rem 1rem;
+  padding: 1rem 1.25rem;
   border-bottom: 1px solid #e5e7eb;
-  gap: 1rem;
+  gap: 1.5rem;
   transition: background-color 0.15s;
 }
 
@@ -164,12 +236,12 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.4rem;
   min-width: 0;
 }
 
 .productItemName {
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 600;
   color: #111827;
   margin: 0;
@@ -179,7 +251,7 @@
 }
 
 .productItemPrice {
-  font-size: 0.75rem;
+  font-size: 0.9rem;
   font-weight: 700;
   color: #ef4444;
   margin: 0;
@@ -187,7 +259,7 @@
 
 .addProductButtonSmall {
   flex-shrink: 0;
-  padding: 0.5rem;
+  padding: 0.65rem;
   background-color: #ef4444;
   color: white;
   border: none;
@@ -197,8 +269,8 @@
   align-items: center;
   justify-content: center;
   transition: background-color 0.15s;
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .addProductButtonSmall:hover {
@@ -475,6 +547,57 @@
     border-radius: 0;
   }
 
+  .header {
+    padding: 1.25rem;
+    flex-direction: row;
+    gap: 1rem;
+  }
+
+  .title {
+    font-size: 1.25rem;
+    flex: 1;
+  }
+
+  .headerControls {
+    flex-direction: row;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  .orderDateContainer {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .dateLabel {
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .dateInput {
+    padding: 0.5rem 0.6rem;
+    font-size: 0.8rem;
+    min-width: 120px;
+  }
+
+  .searchContainerHeader {
+    flex: 1;
+    gap: 0.5rem;
+  }
+
+  .searchInputHeader {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8rem;
+  }
+
+  .searchIcon {
+    min-width: 16px;
+    width: 16px;
+  }
+
   .content {
     flex-direction: column;
   }
@@ -487,6 +610,218 @@
 
   .summaryPanel {
     width: 100%;
-    height: 300px;
+    height: auto;
+    min-height: 50vh;
+    max-height: 60vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cartItemsContainer {
+    max-height: 35vh;
+    padding: 1rem;
+  }
+
+  .cartItem {
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+
+  .cartItemName {
+    font-size: 1rem;
+  }
+
+  .cartItemPrice {
+    font-size: 0.875rem;
+  }
+
+  .cartItemControls {
+    padding: 0.5rem;
+    gap: 0.5rem;
+  }
+
+  .qtyButton {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0.5rem;
+  }
+
+  .qtyInput {
+    padding: 0.5rem;
+    font-size: 1rem;
+  }
+
+  .cartItemTotal {
+    font-size: 1rem;
+    padding-top: 0.75rem;
+  }
+
+  .summaryHeader {
+    padding: 1.25rem;
+  }
+
+  .summaryTitle {
+    font-size: 1.25rem;
+  }
+
+  .summaryTotals {
+    padding: 1.25rem;
+  }
+
+  .totalRow {
+    margin-bottom: 1rem;
+    gap: 1rem;
+  }
+
+  .totalLabel {
+    font-size: 0.95rem;
+  }
+
+  .totalValue {
+    font-size: 0.95rem;
+  }
+
+  .totalValueBold {
+    font-size: 1.1rem;
+  }
+
+  .actions {
+    padding: 1.25rem;
+    gap: 1rem;
+  }
+
+  .cancelButton {
+    padding: 0.875rem;
+    font-size: 1rem;
+  }
+
+  .createButton {
+    padding: 0.875rem;
+    font-size: 1rem;
+  }
+
+  .productItem {
+    padding: 1rem 1.25rem;
+  }
+
+  .productItemName {
+    font-size: 1rem;
+  }
+
+  .productItemPrice {
+    font-size: 0.9rem;
+  }
+
+  .addProductButtonSmall {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .header {
+    padding: 1rem;
+  }
+
+  .title {
+    font-size: 1.1rem;
+  }
+
+  .headerControls {
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  .orderDateContainer {
+    gap: 0.3rem;
+  }
+
+  .dateLabel {
+    font-size: 0.75rem;
+  }
+
+  .dateInput {
+    padding: 0.4rem 0.5rem;
+    font-size: 0.75rem;
+    min-width: 100px;
+  }
+
+  .searchInputHeader {
+    padding: 0.4rem 0.6rem;
+    font-size: 0.75rem;
+  }
+
+  .searchIcon {
+    width: 14px;
+  }
+
+  .summaryPanel {
+    min-height: 55vh;
+    max-height: 65vh;
+  }
+
+  .cartItemsContainer {
+    max-height: 38vh;
+    padding: 0.75rem;
+  }
+
+  .cartItem {
+    padding: 0.875rem;
+    gap: 0.75rem;
+  }
+
+  .cartItemName {
+    font-size: 0.95rem;
+  }
+
+  .cartItemPrice {
+    font-size: 0.8rem;
+  }
+
+  .summaryHeader {
+    padding: 1rem;
+  }
+
+  .summaryTitle {
+    font-size: 1.1rem;
+  }
+
+  .summaryTotals {
+    padding: 1rem;
+  }
+
+  .totalRow {
+    margin-bottom: 0.875rem;
+  }
+
+  .totalLabel {
+    font-size: 0.9rem;
+  }
+
+  .totalValue {
+    font-size: 0.9rem;
+  }
+
+  .actions {
+    padding: 1rem;
+  }
+
+  .productItem {
+    padding: 0.9rem 1rem;
+    gap: 1rem;
+  }
+
+  .productItemName {
+    font-size: 0.95rem;
+  }
+
+  .productItemPrice {
+    font-size: 0.85rem;
+  }
+
+  .addProductButtonSmall {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0.5rem;
   }
 }

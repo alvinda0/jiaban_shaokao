@@ -150,24 +150,7 @@ export const FranchiseOrderCreator: React.FC<FranchiseOrderCreatorProps> = ({
       <div className={styles.container} onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div className={styles.header}>
-          <div>
-            <h2 className={styles.title}>Create New Order</h2>
-            <div style={{ marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <label style={{ fontSize: '0.875rem', fontWeight: 500, color: '#6b7280' }}>Order Date:</label>
-              <input
-                type="date"
-                value={orderDate}
-                onChange={e => setOrderDate(e.target.value)}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '0.375rem',
-                  fontSize: '0.875rem',
-                  fontFamily: 'inherit'
-                }}
-              />
-            </div>
-          </div>
+          <h2 className={styles.title}>Create New Order</h2>
           <button
             onClick={onClose}
             className={styles.closeButton}
@@ -176,22 +159,33 @@ export const FranchiseOrderCreator: React.FC<FranchiseOrderCreatorProps> = ({
           </button>
         </div>
 
+        {/* Order Date and Search in one row */}
+        <div className={styles.headerControls}>
+          <div className={styles.orderDateContainer}>
+            <label className={styles.dateLabel}>Order Date:</label>
+            <input
+              type="date"
+              value={orderDate}
+              onChange={e => setOrderDate(e.target.value)}
+              className={styles.dateInput}
+            />
+          </div>
+          <div className={styles.searchContainerHeader}>
+            <Search size={18} className={styles.searchIcon} />
+            <input
+              type="text"
+              placeholder="Search products..."
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              className={styles.searchInputHeader}
+              disabled={loading}
+            />
+          </div>
+        </div>
+
         <div className={styles.content}>
           {/* Left Side - Products */}
           <div className={styles.productsPanel}>
-            {/* Search Bar */}
-            <div className={styles.searchContainer}>
-              <Search size={18} className={styles.searchIcon} />
-              <input
-                type="text"
-                placeholder="Search products..."
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                className={styles.searchInput}
-                disabled={loading}
-              />
-            </div>
-
             {/* Category Tabs - Optional for now, can expand later */}
             <div className={styles.categoryTabs}>
               <button

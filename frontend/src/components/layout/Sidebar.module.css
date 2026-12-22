@@ -11,6 +11,8 @@
   top: 0;
   height: 100vh;
   box-shadow: 4px 0 12px rgba(239, 68, 68, 0.15);
+  z-index: 999;
+  box-sizing: border-box;
 }
 
 /* Sidebar Header with Brand */
@@ -22,6 +24,7 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 .brand {
@@ -57,6 +60,7 @@
   padding: 8px 12px;
   flex: 1;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .navItem {
@@ -91,8 +95,193 @@
   font-size: 16px;
   width: 20px;
   text-align: center;
+  flex-shrink: 0;
 }
 
 .navLabel {
   flex: 1;
+}
+
+/* Tablet (768px - 1023px) */
+@media (max-width: 1023px) and (min-width: 768px) {
+  .sidebar {
+    width: 200px;
+  }
+
+  .sidebarHeader {
+    height: 60px;
+    padding: 0 12px;
+  }
+
+  .brandIcon {
+    font-size: 60px;
+    width: 80px;
+    height: 80px;
+  }
+
+  .brandName {
+    font-size: 14px;
+  }
+
+  .navItem {
+    padding: 8px 10px;
+    font-size: 13px;
+    gap: 8px;
+  }
+
+  .navIcon {
+    font-size: 14px;
+  }
+}
+
+/* Mobile Tablet (600px - 767px) */
+@media (max-width: 767px) and (min-width: 600px) {
+  .sidebar {
+    position: fixed;
+    left: -200px;
+    width: 200px;
+    height: 100vh;
+    transition: left 0.3s ease;
+    z-index: 1000;
+  }
+
+  .sidebar.sidebarOpen {
+    left: 0;
+  }
+
+  .sidebarHeader {
+    height: 56px;
+    padding: 0 10px;
+  }
+
+  .brandIcon {
+    font-size: 48px;
+    width: 60px;
+    height: 60px;
+  }
+
+  .brandName {
+    font-size: 12px;
+  }
+
+  .navItem {
+    padding: 7px 8px;
+    font-size: 12px;
+    gap: 6px;
+  }
+
+  .navIcon {
+    font-size: 13px;
+  }
+
+  .navLabel {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Small Mobile (480px - 599px) */
+@media (max-width: 599px) and (min-width: 480px) {
+  .sidebar {
+    position: fixed;
+    left: -180px;
+    width: 180px;
+    height: 100vh;
+    transition: left 0.3s ease;
+    z-index: 1000;
+  }
+
+  .sidebar.sidebarOpen {
+    left: 0;
+  }
+
+  .sidebarHeader {
+    height: 52px;
+    padding: 0 8px;
+  }
+
+  .brandIcon {
+    font-size: 40px;
+    width: 50px;
+    height: 50px;
+  }
+
+  .brandName {
+    font-size: 11px;
+  }
+
+  .nav {
+    padding: 6px 8px;
+  }
+
+  .navItem {
+    padding: 6px 6px;
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .navIcon {
+    font-size: 12px;
+    width: 18px;
+  }
+
+  .navLabel {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Extra Small Mobile (< 480px) */
+@media (max-width: 479px) {
+  .sidebar {
+    position: fixed;
+    left: -170px;
+    width: 170px;
+    height: 100vh;
+    transition: left 0.3s ease;
+    z-index: 1000;
+  }
+
+  .sidebar.sidebarOpen {
+    left: 0;
+  }
+
+  .sidebarHeader {
+    height: 48px;
+    padding: 0 6px;
+  }
+
+  .brandIcon {
+    font-size: 32px;
+    width: 40px;
+    height: 40px;
+  }
+
+  .brandName {
+    font-size: 10px;
+  }
+
+  .nav {
+    padding: 4px 6px;
+    gap: 1px;
+  }
+
+  .navItem {
+    padding: 5px 4px;
+    font-size: 10px;
+    gap: 3px;
+  }
+
+  .navIcon {
+    font-size: 11px;
+    width: 16px;
+  }
+
+  .navLabel {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }

@@ -2,6 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { AlertCircle, CheckCircle } from 'lucide-react';
 import FranchiseProductForm from '@/components/Franchise/FranchiseProductForm';
 import FranchiseOrderCRUD from '@/components/Franchise/FranchiseOrderCRUD';
+import styles from './FranchiseCRUD.module.css';
 
 export const FranchiseCRUD: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
@@ -21,43 +22,23 @@ export const FranchiseCRUD: React.FC = () => {
   }, []);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className={styles.container}>
       {/* Header */}
-      <div>
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#111827' }}>Franchise Management</h2>
+      <div className={styles.header}>
+        <h2 className={styles.title}>Franchise Management</h2>
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid #d1d5db' }}>
+      <div className={styles.tabsContainer}>
         <button
           onClick={() => setActiveTab('products')}
-          style={{
-            padding: '0.75rem 1.5rem',
-            fontSize: '0.875rem',
-            fontWeight: 500,
-            border: 'none',
-            backgroundColor: 'transparent',
-            cursor: 'pointer',
-            borderBottom: activeTab === 'products' ? '2px solid #3b82f6' : 'none',
-            color: activeTab === 'products' ? '#3b82f6' : '#6b7280',
-            transition: 'all 0.2s'
-          }}
+          className={`${styles.tab} ${activeTab === 'products' ? styles.tabActive : ''}`}
         >
           Products
         </button>
         <button
           onClick={() => setActiveTab('orders')}
-          style={{
-            padding: '0.75rem 1.5rem',
-            fontSize: '0.875rem',
-            fontWeight: 500,
-            border: 'none',
-            backgroundColor: 'transparent',
-            cursor: 'pointer',
-            borderBottom: activeTab === 'orders' ? '2px solid #3b82f6' : 'none',
-            color: activeTab === 'orders' ? '#3b82f6' : '#6b7280',
-            transition: 'all 0.2s'
-          }}
+          className={`${styles.tab} ${activeTab === 'orders' ? styles.tabActive : ''}`}
         >
           Orders
         </button>
@@ -65,27 +46,18 @@ export const FranchiseCRUD: React.FC = () => {
 
       {/* Notification */}
       {notification && (
-        <div style={{
-          padding: '1rem',
-          borderRadius: '0.375rem',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.75rem',
-          backgroundColor: notification.type === 'success' ? '#dcfce7' : '#fee2e2',
-          color: notification.type === 'success' ? '#166534' : '#991b1b',
-          border: `1px solid ${notification.type === 'success' ? '#bbf7d0' : '#fecaca'}`
-        }}>
+        <div className={`${styles.notification} ${styles[`notification${notification.type === 'success' ? 'Success' : 'Error'}`]}`}>
           {notification.type === 'success' ? (
-            <CheckCircle size={20} />
+            <CheckCircle size={20} className={styles.notificationIcon} />
           ) : (
-            <AlertCircle size={20} />
+            <AlertCircle size={20} className={styles.notificationIcon} />
           )}
-          <p>{notification.message}</p>
+          <p className={styles.notificationText}>{notification.message}</p>
         </div>
       )}
 
       {/* Tab Content */}
-      <div>
+      <div className={styles.tabContent}>
         {activeTab === 'products' && (
           <FranchiseProductForm
             onError={handleError}

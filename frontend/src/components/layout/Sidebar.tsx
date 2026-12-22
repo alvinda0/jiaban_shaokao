@@ -11,6 +11,11 @@ interface NavItem {
   roles: string[]
 }
 
+interface SidebarProps {
+  isOpen?: boolean
+  onClose?: () => void
+}
+
 const navItems: NavItem[] = [
   { label: 'Dashboard',  path: '/dashboard', icon: '📊', roles: ['superuser', 'admin', 'captain', 'kitchen', 'owner'] },
   { label: 'Stores',     path: '/stores',    icon: '🏪', roles: ['superuser'] },
@@ -27,7 +32,7 @@ const navItems: NavItem[] = [
   { label: 'Audit Logs', path: '/audit-logs', icon: '🔍', roles: ['superuser'] },
 ]
 
-export default function Sidebar() {
+export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const { user, currentStoreId, setCurrentStoreId } = useAuthStore()
   const role = (user?.role || user?.role_name) ?? ''
   const [currentStore, setCurrentStore] = useState<any>(null)
@@ -73,7 +78,7 @@ export default function Sidebar() {
   const filtered = navItems.filter(item => item.roles.includes(role))
 
   return (
-    <aside className={styles.sidebar}>
+    <aside className={`${styles.sidebar} ${isOpen ? styles.sidebarOpen : ''}`}>
       {/* Brand Header */}
       <div className={styles.sidebarHeader}>
         <div className={styles.brand}>
@@ -91,6 +96,7 @@ export default function Sidebar() {
           <NavLink
             key={item.path}
             to={item.path}
+            onClick={onClose}
             className={({ isActive }) =>
               `${styles.navItem} ${isActive ? styles.navItemActive : ''}`
             }
