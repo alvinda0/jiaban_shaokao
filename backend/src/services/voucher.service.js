@@ -185,18 +185,21 @@ class VoucherService {
       });
 
       if (voucher.discount_type === 'percentage') {
-        discount = (applicableSubtotal * voucher.discount_value) / 100;
+        discount = (applicableSubtotal * parseFloat(voucher.discount_value)) / 100;
         
         console.log('📊 Percentage discount calculated:', discount);
         
-        if (voucher.max_discount && discount > voucher.max_discount) {
-          console.log('🔒 Applying max_discount limit:', voucher.max_discount);
-          discount = voucher.max_discount;
+        if (voucher.max_discount) {
+          const maxDiscount = parseFloat(voucher.max_discount);
+          if (discount > maxDiscount) {
+            console.log('🔒 Applying max_discount limit:', maxDiscount);
+            discount = maxDiscount;
+          }
         }
         
         console.log('✅ Final discount amount:', discount);
       } else if (voucher.discount_type === 'fixed') {
-        discount = voucher.discount_value;
+        discount = parseFloat(voucher.discount_value);
         
         if (discount > applicableSubtotal) {
           discount = applicableSubtotal;
@@ -212,8 +215,8 @@ class VoucherService {
         };
       }
 
-      const normalPrice = voucher.bundle_product_price * voucher.bundle_qty;
-      const bundlePrice = voucher.bundle_price;
+      const normalPrice = parseFloat(voucher.bundle_product_price) * parseFloat(voucher.bundle_qty);
+      const bundlePrice = parseFloat(voucher.bundle_price);
       discount = normalPrice - bundlePrice;
       bundleApplied = true;
       bundleItemCount = voucher.bundle_qty;
