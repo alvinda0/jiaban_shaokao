@@ -1,14 +1,8 @@
--- Drop existing tables if they exist
-DROP TABLE IF EXISTS franchise_order_items CASCADE;
-DROP TABLE IF EXISTS franchise_orders CASCADE;
+-- Create franchise_order_status type if it doesn't exist
+CREATE TYPE IF NOT EXISTS franchise_order_status AS ENUM ('unpaid', 'paid');
 
--- Drop existing franchise_order_status type if it exists
-DROP TYPE IF EXISTS franchise_order_status CASCADE;
-
--- Create Franchise Orders table
-CREATE TYPE franchise_order_status AS ENUM ('unpaid', 'paid');
-
-CREATE TABLE franchise_orders (
+-- Create Franchise Orders table if it doesn't exist
+CREATE TABLE IF NOT EXISTS franchise_orders (
   id BIGSERIAL PRIMARY KEY,
   store_id UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
   order_number VARCHAR(50) NOT NULL UNIQUE,
@@ -21,12 +15,12 @@ CREATE TABLE franchise_orders (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_franchise_orders_store_id ON franchise_orders(store_id);
-CREATE INDEX idx_franchise_orders_status ON franchise_orders(status);
-CREATE INDEX idx_franchise_orders_created_at ON franchise_orders(created_at);
+CREATE INDEX IF NOT EXISTS idx_franchise_orders_store_id ON franchise_orders(store_id);
+CREATE INDEX IF NOT EXISTS idx_franchise_orders_status ON franchise_orders(status);
+CREATE INDEX IF NOT EXISTS idx_franchise_orders_created_at ON franchise_orders(created_at);
 
--- Create Franchise Order Items table
-CREATE TABLE franchise_order_items (
+-- Create Franchise Order Items table if it doesn't exist
+CREATE TABLE IF NOT EXISTS franchise_order_items (
   id BIGSERIAL PRIMARY KEY,
   order_id BIGINT NOT NULL REFERENCES franchise_orders(id) ON DELETE CASCADE,
   product_id BIGINT NOT NULL REFERENCES franchise_products(id) ON DELETE RESTRICT,
@@ -39,5 +33,5 @@ CREATE TABLE franchise_order_items (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_franchise_order_items_order_id ON franchise_order_items(order_id);
-CREATE INDEX idx_franchise_order_items_product_id ON franchise_order_items(product_id);
+CREATE INDEX IF NOT EXISTS idx_franchise_order_items_order_id ON franchise_order_items(order_id);
+CREATE INDEX IF NOT EXISTS idx_franchise_order_items_product_id ON franchise_order_items(product_id);
