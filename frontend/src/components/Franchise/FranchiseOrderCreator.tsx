@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Search, Plus, Minus, Trash2 } from 'lucide-react';
+import { X, Search, Plus, Minus, Trash2, XCircle } from 'lucide-react';
 import franchiseProductService, { FranchiseProduct } from '@/services/franchiseService';
 import franchiseOrderService, { FranchiseOrderItem } from '@/services/franchiseOrderService';
 import styles from './FranchiseOrderCreator.module.css';
@@ -29,7 +29,13 @@ export const FranchiseOrderCreator: React.FC<FranchiseOrderCreatorProps> = ({
   const [orderDate, setOrderDate] = useState(new Date().toISOString().split('T')[0]);
 
   useEffect(() => {
-    loadProducts();
+    // Only search if searchTerm has at least 2 characters
+    if (searchTerm.trim().length >= 2) {
+      loadProducts();
+    } else if (searchTerm.trim().length === 0) {
+      // Load all products when search is cleared
+      loadProducts();
+    }
   }, [storeId, searchTerm]);
 
   const loadProducts = async () => {
@@ -172,14 +178,24 @@ export const FranchiseOrderCreator: React.FC<FranchiseOrderCreatorProps> = ({
           </div>
           <div className={styles.searchContainerHeader}>
             <Search size={18} className={styles.searchIcon} />
-            <input
-              type="text"
-              placeholder="Search products..."
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-              className={styles.searchInputHeader}
-              disabled={loading}
-            />
+            <div style={{ position: 'relative', flex: 1 }}>
+              <input
+                type="text"
+                placeholder="Search products..."
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                className={styles.searchInputHeader}
+              />
+              {searchTerm && (
+                <button
+                  onClick={() => setSearchTerm('')}
+                  className={styles.clearSearchButton}
+                  title="Clear search"
+                >
+                  <XCircle size={18} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
